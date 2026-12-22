@@ -118,6 +118,7 @@ class Engine:
     def roster_status(self, tid: int, date: dt.date, tip: dt.datetime, upcoming: bool):
         """Who can play, with P(play). Returns (rows, injuries_known, report_time)."""
         rep, rep_at, live = None, None, None
+        use_live = upcoming and self.live is not None and (self.now is None or tip > self.now)
         cutoff = tip.astimezone(ET).replace(tzinfo=None) - dt.timedelta(minutes=REPORT_LEAD_MINUTES)
         found = report_as_of(self.reports, tid, date, cutoff)
         carried = False
@@ -126,7 +127,6 @@ class Engine:
             carried = found is not None
         if found:
             rep_at, rep = found
-        use_live = upcoming and self.live is not None and (self.now is None or tip > self.now)
         if use_live:
             live = self.live.get(tid, {})
         known = rep is not None or live is not None
