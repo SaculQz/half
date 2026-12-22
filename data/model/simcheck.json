@@ -1,0 +1,11 @@
+{
+ "seasons": [2006, 2026],
+ "pointInSeason": 0.35,
+ "coverage80": 0.79,
+ "winsError": 4.3,
+ "favoriteWon": 9,
+ "topThreeWon": 16,
+ "of": 21,
+ "absence": {"games": 14429, "slope": 1.13, "slopeError": 0.06, "seasons": [2015, 2026]},
+ "matchup": {"marginSpread": 12.9, "games": 14429}
+}

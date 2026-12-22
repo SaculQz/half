@@ -200,3 +200,53 @@ def test_live_injuries_only_apply_before_tip():
     status = lambda tip: e.roster_status(7, dt.date(2026, 12, 21), tip, True)[0][0]["status"]
     assert status(now + dt.timedelta(hours=1)) == "Out"
     assert status(now - dt.timedelta(hours=1)) is None
+
+
+def _logs(scores, minutes=30):
+    n = len(scores)
+    d = pd.DataFrame({c: np.zeros(n) for c in ("fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "reb", "ast", "tov", "stl", "blk", "pf")})
+    d["pts"], d["min"], d["gs"] = scores, minutes, scores
+    return d
+
+
+def test_game_score_matches_the_published_formula():
+    from pipeline.gems import game_score
+    g = pd.DataFrame([dict(pts=30, fgm=10, fga=20, ftm=8, fta=10, oreb=2, dreb=5, stl=1, ast=6, blk=1, pf=3, tov=4)])
+    assert game_score(g).iloc[0] == pytest.approx(30 + 4 - 14 - 0.8 + 1.4 + 1.5 + 1 + 4.2 + 0.7 - 1.2 - 4)
+
+
+def test_form_needs_enough_games_and_has_the_right_sign():
+    from pipeline.gems import _form_z
+    rnd = np.random.default_rng(1)
+    low, high = _logs(rnd.normal(8, 3, 15)), _logs(rnd.normal(16, 3, 10))
+    assert _form_z(low, high) > 2 and _form_z(high, low) < -2
+    assert _form_z(low.iloc[:3], high) is None
+
+
+@have_data
+def test_gems_scored_in_the_past_do_not_see_the_future(monkeypatch):
+    """Change every game after the cutoff; a score computed as of the cutoff must not move."""
+    from pipeline import gems, impact, official
+    if not (official.DIR / "player_game_logs_2026.parquet").exists():
+        pytest.skip("official data not downloaded")
+    cut, m = dt.date(2026, 1, 1), impact.load()
+    base = gems.compute(2026, m, cutoff=cut).score
+    real = official.game_logs
+
+    def altered(y, kind="regular-season"):
+        g = real(y, kind).copy()
+        if y == 2026:
+            g.loc[g.date >= cut, ["pts", "ast", "min"]] *= 3
+        return g
+    monkeypatch.setattr(official, "game_logs", altered)
+    pd.testing.assert_series_equal(base, gems.compute(2026, m, cutoff=cut).score)
+
+
+def test_team_strength_is_recovered_and_blowouts_are_capped():
+    from pipeline.simdata import strengths
+    rnd, true = np.random.default_rng(3), {t: s for t, s in zip(range(1, 11), np.linspace(-8, 8, 10))}
+    rows = [(h, a, true[h] - true[a] + 2 + rnd.normal(0, 3)) for h in true for a in true if h != a for _ in range(3)]
+    got = strengths(pd.DataFrame(rows, columns=["home", "away", "margin"]), {t: 0.0 for t in true}, 1, 2.0)
+    assert max(abs(got[t] - true[t]) for t in true) < 1.5
+    one = lambda m: strengths(pd.DataFrame([(1, 2, m)], columns=["home", "away", "margin"]), {1: 0.0, 2: 0.0}, 1, 0.0)
+    assert one(30) == one(70)

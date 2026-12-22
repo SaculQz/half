@@ -1,0 +1,348 @@
+{
+ "seasons": [
+  2015,
+  2026
+ ],
+ "top": {
+  "n": 275,
+  "minutes": 0.8,
+  "level": -0.1
+ },
+ "rest": {
+  "n": 2874,
+  "minutes": 0.4,
+  "level": 0.6
+ },
+ "past": [
+  {
+   "season": 2026,
+   "name": "Kel'el Ware",
+   "team": 14,
+   "score": 79.0,
+   "mpg": 25.0,
+   "mpgAfter": 20.1,
+   "ppg": 12.6,
+   "ppgAfter": 9.9
+  },
+  {
+   "season": 2026,
+   "name": "Jordan Walsh",
+   "team": 2,
+   "score": 77.0,
+   "mpg": 20.2,
+   "mpgAfter": 16.3,
+   "ppg": 7.0,
+   "ppgAfter": 4.3
+  },
+  {
+   "season": 2026,
+   "name": "Mark Williams",
+   "team": 21,
+   "score": 76.0,
+   "mpg": 24.0,
+   "mpgAfter": 23.2,
+   "ppg": 12.8,
+   "ppgAfter": 10.7
+  },
+  {
+   "season": 2025,
+   "name": "Obi Toppin",
+   "team": 11,
+   "score": 78.0,
+   "mpg": 19.7,
+   "mpgAfter": 19.5,
+   "ppg": 10.3,
+   "ppgAfter": 10.7
+  },
+  {
+   "season": 2025,
+   "name": "Santi Aldama",
+   "team": 29,
+   "score": 77.0,
+   "mpg": 25.7,
+   "mpgAfter": 25.4,
+   "ppg": 13.0,
+   "ppgAfter": 12.0
+  },
+  {
+   "season": 2025,
+   "name": "Darius Garland",
+   "team": 5,
+   "score": 73.0,
+   "mpg": 30.1,
+   "mpgAfter": 31.1,
+   "ppg": 20.5,
+   "ppgAfter": 20.7
+  },
+  {
+   "season": 2024,
+   "name": "Donte DiVincenzo",
+   "team": 18,
+   "score": 84.0,
+   "mpg": 21.2,
+   "mpgAfter": 34.4,
+   "ppg": 10.5,
+   "ppgAfter": 18.8
+  },
+  {
+   "season": 2024,
+   "name": "Derrick White",
+   "team": 2,
+   "score": 81.0,
+   "mpg": 32.6,
+   "mpgAfter": 32.6,
+   "ppg": 17.0,
+   "ppgAfter": 14.0
+  },
+  {
+   "season": 2024,
+   "name": "Tyus Jones",
+   "team": 27,
+   "score": 80.0,
+   "mpg": 28.0,
+   "mpgAfter": 30.5,
+   "ppg": 12.6,
+   "ppgAfter": 11.4
+  },
+  {
+   "season": 2023,
+   "name": "Alex Caruso",
+   "team": 4,
+   "score": 80.0,
+   "mpg": 24.8,
+   "mpgAfter": 22.3,
+   "ppg": 5.4,
+   "ppgAfter": 5.8
+  },
+  {
+   "season": 2023,
+   "name": "Lauri Markkanen",
+   "team": 26,
+   "score": 78.0,
+   "mpg": 34.0,
+   "mpgAfter": 34.9,
+   "ppg": 23.8,
+   "ppgAfter": 27.9
+  },
+  {
+   "season": 2023,
+   "name": "Buddy Hield",
+   "team": 11,
+   "score": 78.0,
+   "mpg": 31.8,
+   "mpgAfter": 30.5,
+   "ppg": 17.9,
+   "ppgAfter": 15.9
+  },
+  {
+   "season": 2022,
+   "name": "Tyrese Haliburton",
+   "team": 23,
+   "score": 81.0,
+   "mpg": 33.9,
+   "mpgAfter": 36.0,
+   "ppg": 13.6,
+   "ppgAfter": 16.8
+  },
+  {
+   "season": 2022,
+   "name": "Kevin Love",
+   "team": 5,
+   "score": 80.0,
+   "mpg": 21.1,
+   "mpgAfter": 23.4,
+   "ppg": 14.4,
+   "ppgAfter": 13.1
+  },
+  {
+   "season": 2022,
+   "name": "Cameron Johnson",
+   "team": 21,
+   "score": 80.0,
+   "mpg": 24.8,
+   "mpgAfter": 27.7,
+   "ppg": 11.3,
+   "ppgAfter": 13.8
+  },
+  {
+   "season": 2020,
+   "name": "Delon Wright",
+   "team": 6,
+   "score": 81.0,
+   "mpg": 20.7,
+   "mpgAfter": 22.1,
+   "ppg": 7.8,
+   "ppgAfter": 6.2
+  },
+  {
+   "season": 2020,
+   "name": "Matisse Thybulle",
+   "team": 20,
+   "score": 80.0,
+   "mpg": 17.7,
+   "mpgAfter": 21.7,
+   "ppg": 4.8,
+   "ppgAfter": 4.6
+  },
+  {
+   "season": 2020,
+   "name": "George Hill",
+   "team": 15,
+   "score": 78.0,
+   "mpg": 21.4,
+   "mpgAfter": 21.7,
+   "ppg": 10.4,
+   "ppgAfter": 8.1
+  },
+  {
+   "season": 2019,
+   "name": "Marcus Smart",
+   "team": 2,
+   "score": 80.0,
+   "mpg": 26.0,
+   "mpgAfter": 28.7,
+   "ppg": 7.3,
+   "ppgAfter": 10.1
+  },
+  {
+   "season": 2019,
+   "name": "Larry Nance Jr.",
+   "team": 5,
+   "score": 80.0,
+   "mpg": 26.1,
+   "mpgAfter": 27.5,
+   "ppg": 9.2,
+   "ppgAfter": 9.5
+  },
+  {
+   "season": 2019,
+   "name": "Richaun Holmes",
+   "team": 21,
+   "score": 76.0,
+   "mpg": 15.4,
+   "mpgAfter": 18.5,
+   "ppg": 7.4,
+   "ppgAfter": 9.0
+  },
+  {
+   "season": 2018,
+   "name": "Kent Bazemore",
+   "team": 1,
+   "score": 79.0,
+   "mpg": 28.5,
+   "mpgAfter": 26.3,
+   "ppg": 12.3,
+   "ppgAfter": 13.6
+  },
+  {
+   "season": 2018,
+   "name": "Tyus Jones",
+   "team": 16,
+   "score": 78.0,
+   "mpg": 17.4,
+   "mpgAfter": 18.3,
+   "ppg": 4.2,
+   "ppgAfter": 5.8
+  },
+  {
+   "season": 2018,
+   "name": "Trey Lyles",
+   "team": 7,
+   "score": 74.0,
+   "mpg": 18.5,
+   "mpgAfter": 19.4,
+   "ppg": 9.5,
+   "ppgAfter": 10.3
+  },
+  {
+   "season": 2017,
+   "name": "Dwight Powell",
+   "team": 6,
+   "score": 81.0,
+   "mpg": 21.1,
+   "mpgAfter": 14.2,
+   "ppg": 7.8,
+   "ppgAfter": 5.8
+  },
+  {
+   "season": 2017,
+   "name": "Garrett Temple",
+   "team": 23,
+   "score": 76.0,
+   "mpg": 24.4,
+   "mpgAfter": 28.8,
+   "ppg": 7.2,
+   "ppgAfter": 8.4
+  },
+  {
+   "season": 2017,
+   "name": "David West",
+   "team": 9,
+   "score": 76.0,
+   "mpg": 11.3,
+   "mpgAfter": 13.9,
+   "ppg": 4.3,
+   "ppgAfter": 5.0
+  },
+  {
+   "season": 2016,
+   "name": "Ricky Rubio",
+   "team": 16,
+   "score": 80.0,
+   "mpg": 30.6,
+   "mpgAfter": 30.5,
+   "ppg": 9.7,
+   "ppgAfter": 10.3
+  },
+  {
+   "season": 2016,
+   "name": "Channing Frye",
+   "team": 19,
+   "score": 77.0,
+   "mpg": 18.5,
+   "mpgAfter": 16.2,
+   "ppg": 6.2,
+   "ppgAfter": 6.0
+  },
+  {
+   "season": 2016,
+   "name": "Marcus Thornton",
+   "team": 10,
+   "score": 76.0,
+   "mpg": 20.1,
+   "mpgAfter": 16.5,
+   "ppg": 10.9,
+   "ppgAfter": 8.6
+  },
+  {
+   "season": 2015,
+   "name": "Jared Dudley",
+   "team": 15,
+   "score": 81.0,
+   "mpg": 21.9,
+   "mpgAfter": 25.4,
+   "ppg": 7.2,
+   "ppgAfter": 7.2
+  },
+  {
+   "season": 2015,
+   "name": "Patrick Patterson",
+   "team": 28,
+   "score": 78.0,
+   "mpg": 26.4,
+   "mpgAfter": 26.8,
+   "ppg": 8.7,
+   "ppgAfter": 7.6
+  },
+  {
+   "season": 2015,
+   "name": "Devin Harris",
+   "team": 6,
+   "score": 78.0,
+   "mpg": 23.5,
+   "mpgAfter": 21.3,
+   "ppg": 8.5,
+   "ppgAfter": 8.9
+  }
+ ]
+}

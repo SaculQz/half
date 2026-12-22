@@ -3,6 +3,7 @@
     python -m pipeline train      retrain on all completed seasons and re-run the backtest
     python -m pipeline update     refresh data, record predictions, publish the site's data
     python -m pipeline verify     check the prediction ledger has not been altered
+    python -m pipeline history    once a season: refit player impact, rebuild past seasons and the question bank
 """
 from __future__ import annotations
 
@@ -16,8 +17,8 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import backtest, documents, sources
-from .config import FIRST_SEASON, MODEL_DIR, RAW, TRAIN_START, season_for
+from . import backtest, bank, documents, gems, impact, official, simdata, sources
+from .config import FIRST_SEASON, MODEL_DIR, RAW, ROOT, TRAIN_START, season_for
 from .features import build, fit_value_weights, matrix
 from .ledger import iso, new_rows, verify
 from .model import Blend, fit_before
@@ -182,10 +183,49 @@ def update(args, now):
         store.put_documents(docs)
     log.info("published %d documents", len(docs))
 
+    # 3. Hidden Gems and the Simulator. The forecasts above are already saved, so trouble here only delays these pages.
+    try:
+        more = extras(args, season, games, fresh, now)
+        json.dumps(more, allow_nan=False)
+        if not args.dry_run:
+            store.put_documents(more)
+        log.info("published %d player and simulator documents", len(more))
+    except Exception:
+        log.exception("player pages and simulator inputs were not refreshed; the last good ones stay up")
+        print("::warning::Player pages and simulator inputs were not refreshed")
+
+
+def extras(args, season, games, fresh, now) -> dict:
+    official.download_current(season, refresh=not args.offline)
+    model = impact.load()
+    check = json.loads((MODEL_DIR / "gemcheck.json").read_text())
+    docs = {"sim": simdata.season_doc(games, fresh, season, now, model)}
+    if official.game_logs(season).date.nunique() >= 20:      # too early in a season there is nothing to say yet
+        docs |= gems.documents(season, model, check)
+        docs["pool"] = simdata.player_pool(season, model, 150, current=True)
+        docs["teamyear"] = {"teams": simdata.team_year(season, model, live=True)}
+    return docs
+
+
+def history(now):
+    """Everything that only changes when a season ends. Uses finished seasons only."""
+    last = season_for(now.date()) - 1
+    official.download_all(last)
+    model = impact.fit(last)
+    (MODEL_DIR / "gemcheck.json").write_text(json.dumps(gems.history_check(model, 2015, last), indent=1))
+    public = ROOT / "public" / "history"
+    public.mkdir(parents=True, exist_ok=True)
+    teams = []
+    for y in range(official.FIRST, last + 1):
+        teams += simdata.team_year(y, model)
+        (public / f"players-{y}.json").write_text(json.dumps(simdata.player_pool(y, model, 500), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
+    (public / "teams.json").write_text(json.dumps(teams, separators=(",", ":"), allow_nan=False))
+    (ROOT / "data" / "bank.json").write_text(json.dumps(bank.build(last), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
+
 
 def main():
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["train", "update", "verify"])
+    ap.add_argument("command", choices=["train", "update", "verify", "history"])
     ap.add_argument("--offline", action="store_true", help="use files already in cache/, make no network calls")
     ap.add_argument("--dry-run", action="store_true", help="compute everything but write nothing")
     args = ap.parse_args()
@@ -193,6 +233,8 @@ def main():
     now = dt.datetime.now(UTC).replace(microsecond=0)
     if args.command == "train":
         train(load(now, not args.offline), now)
+    elif args.command == "history":
+        history(now)
     elif args.command == "update":
         update(args, now)
     else:

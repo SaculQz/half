@@ -3,6 +3,8 @@ import { cache } from "react";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { GamesDoc, MatchupDoc, MetaDoc, ModelDoc, TeamDoc, TeamsDoc, Team, TrackerDoc } from "./types";
+import type { GemsDoc, PlayerDoc } from "./gems";
+import type { PoolDoc, SimDoc, TeamYear } from "./sim/types";
 
 /** How long a page may reuse data before asking the database again. */
 const REVALIDATE_SECONDS = 300;
@@ -51,6 +53,13 @@ export const getModel = () => required<ModelDoc>("model");
 export const getMeta = () => required<MetaDoc>("meta");
 export const getMatchup = async (id: string) => (await read(`matchup:${id}`)) as MatchupDoc | null;
 export const getTeam = async (slug: string) => (await read(`team:${slug}`)) as TeamDoc | null;
+
+/** Newer sections. Null until the first update that publishes them. */
+export const getGems = async () => (await read("gems")) as GemsDoc | null;
+export const getPlayer = async (id: string) => (await read(`player:${id}`)) as PlayerDoc | null;
+export const getSim = async () => (await read("sim")) as SimDoc | null;
+export const getPool = async () => (await read("pool")) as PoolDoc | null;
+export const getTeamYear = async () => (await read("teamyear")) as { teams: TeamYear[] } | null;
 
 export type TeamMap = Record<number, Team>;
 export async function getTeamMap(): Promise<TeamMap> {

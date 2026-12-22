@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const icon = (d: ReactNode) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>;
 const LINKS: [string, string, string, ReactNode][] = [
-  ["/", "Games", "Games", icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3v18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800" /></>)],
+  ["/", "Matchups", "Matchups", icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3v18M5.600 5.600c3.600 3.600 3.600 9.200 0 12.800M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800" /></>)],
+  ["/gems", "Hidden Gems", "Gems", icon(<path d="M6 4h12l4 6-10 11L2 10zM2 10h20M9 4l-2 6 5 11 5-11-2-6" />)],
   ["/standings", "Standings", "Standings", icon(<path d="M4 20V11h5v9M9.500 20V4h5v16M15 20v-6h5v6M2 20h20" />)],
-  ["/teams", "Team stats", "Stats", icon(<path d="M3 17l6-6 4 4 8-9M15 6h6v6" />)],
-  ["/tracker", "Prediction history", "History", icon(<><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>)],
-  ["/model", "The model", "Model", icon(<><circle cx="6" cy="6" r="2.500" /><circle cx="18" cy="6" r="2.500" /><circle cx="12" cy="18" r="2.500" /><path d="M7.200 8.200l3.600 7.600M16.800 8.200l-3.600 7.600M8.500 6h7" /></>)],
+  ["/teams", "Team stats", "Team stats", icon(<path d="M3 17l6-6 4 4 8-9M15 6h6v6" />)],
+  ["/tracker", "Pick history", "Pick history", icon(<><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>)],
+  ["/model", "Model", "The model", icon(<><circle cx="6" cy="6" r="2.500" /><circle cx="18" cy="6" r="2.500" /><circle cx="12" cy="18" r="2.500" /><path d="M7.200 8.200l3.600 7.600M16.800 8.200l-3.600 7.600M8.500 6h7" /></>)],
 ];
 const useActive = () => {
   const path = usePathname();
@@ -19,24 +20,38 @@ const useActive = () => {
 export function TopNav() {
   const on = useActive();
   return (
-    <nav aria-label="Main" className="hidden gap-1 md:flex">
+    <nav aria-label="Main" className="hidden flex-1 justify-between lg:flex">
       {LINKS.map(([href, label]) => (
         <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
-          className={`rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${on(href) ? "bg-white/12 text-ink" : "text-soft hover:bg-white/6 hover:text-ink"}`}>{label}</Link>
+          className={`rounded-full px-2.5 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors xl:px-3.5 ${on(href) ? "bg-white/12 text-ink" : "text-soft hover:bg-white/6 hover:text-ink"}`}>{label}</Link>
       ))}
     </nav>
   );
 }
 
-/** Phones get the same five places within thumb reach. */
+/** Phones and tablets get the four main places within thumb reach, and the rest behind More. */
 export function TabBar() {
   const on = useActive();
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const rest = LINKS.slice(4);
+  const cell = "flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[12px] font-semibold";
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-night/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      {LINKS.map(([href, , short, svg]) => (
-        <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
-          className={`flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[12px] font-semibold ${on(href) ? "text-blue" : "text-dim"}`}>{svg}{short}</Link>
-      ))}
-    </nav>
+    <>
+      {open && (
+        <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
+          <nav aria-label="More pages" id="more-pages" className="absolute inset-x-0 bottom-[calc(3.700rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2 rounded-t-3xl border-t border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
+            {rest.map(([href, , name, svg]) => <Link key={href} href={href} onClick={() => setOpen(false)} className={`flex items-center gap-3 rounded-2xl px-4 py-4 text-lg font-bold ${on(href) ? "bg-blue text-[#050817]" : "bg-raised"}`}>{svg}{name}</Link>)}
+          </nav>
+        </div>
+      )}
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-night/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        {LINKS.slice(0, 4).map(([href, , short, svg]) => (
+          <Link key={href} href={href} aria-current={on(href) ? "page" : undefined} className={`${cell} ${on(href) ? "text-blue" : "text-dim"}`}>{svg}{short}</Link>
+        ))}
+        <button type="button" aria-expanded={open} aria-controls="more-pages" onClick={() => setOpen(!open)} className={`${cell} ${open || rest.some(([h]) => on(h)) ? "text-blue" : "text-dim"}`}>{icon(<path d="M4 7h16M4 12h16M4 17h16" />)}More</button>
+      </nav>
+    </>
   );
 }

@@ -30,10 +30,10 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-full bg-panel p-1 ring-1 ring-line">
+    <div role="group" aria-label={label} className="rail inline-flex max-w-full rounded-full bg-panel p-1 ring-1 ring-line">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-          className={`rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${o.value === value ? "bg-blue text-[#050817]" : "text-soft hover:text-ink"}`}>
+          className={`shrink-0 rounded-full px-3.5 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors sm:px-4 ${o.value === value ? "bg-blue text-[#050817]" : "text-soft hover:text-ink"}`}>
           {o.label}
         </button>
       ))}
