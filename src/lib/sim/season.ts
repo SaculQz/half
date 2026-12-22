@@ -8,6 +8,8 @@ export interface SeasonInput {
   /** Head-to-head wins so far: key "a-b" is wins by a over b. */
   h2h: Record<string, number>;
   model: SimModel;
+  /** What-if changes to a team's level, in points, for its next `games` games (Infinity: the rest of the way, playoffs included). */
+  adjust?: { team: number; points: number; games: number }[];
 }
 /** Points. `hca` is home advantage, `game` the spread of one result, `drift` how far a team's true level may differ from its rating. */
 export interface SimModel { hca: number; game: number; drift: number }
@@ -103,6 +105,13 @@ export function simulateSeason(input: SeasonInput, sims: number, randomSeed = 1,
   const ix = new Map(teams.map((t, i) => [t.id, i]));
   const G = games.map(([h, a]) => [ix.get(h)!, ix.get(a)!]);
   const same = G.map(([h, a]) => teams[h].conf === teams[a].conf);
+  const shift = new Float64Array(G.length), late = new Float64Array(n);
+  for (const a of input.adjust ?? []) {
+    const i = ix.get(a.team)!;
+    let left = a.games;
+    if (a.games === Infinity) late[i] += a.points;
+    for (let g = 0; g < G.length && left > 0; g++) if (G[g][0] === i || G[g][1] === i) { shift[g] += G[g][0] === i ? a.points : -a.points; left--; }
+  }
   const base = new Int16Array(n * n);
   for (const [k, v] of Object.entries(input.h2h)) { const [a, b] = k.split("-").map(Number); if (ix.has(a) && ix.has(b)) base[ix.get(a)! * n + ix.get(b)!] = v; }
   const conf = { East: teams.flatMap((t, i) => (t.conf === "East" ? [i] : [])), West: teams.flatMap((t, i) => (t.conf === "West" ? [i] : [])) };
@@ -120,11 +129,12 @@ export function simulateSeason(input: SeasonInput, sims: number, randomSeed = 1,
     for (let g = 0; g < G.length; g++) {
       const h = G[g][0], a = G[g][1];
       // A normal margin around the expected one, which is the same thing as comparing with winProb.
-      const homeWon = s[h] - s[a] + model.hca + model.game * r.normal() > 0;
+      const homeWon = s[h] - s[a] + shift[g] + model.hca + model.game * r.normal() > 0;
       const x = homeWon ? h : a, y = homeWon ? a : h;
       w[x]++; l[y]++; hh[x * n + y]++;
       if (same[g]) { cw[x]++; cl[y]++; }
     }
+    for (let i = 0; i < n; i++) s[i] += late[i];
     const better = (a: number, b: number) => (w[a] !== w[b] ? w[a] > w[b] : beats(a, b) !== beats(b, a) ? beats(a, b) > beats(b, a) : r.uniform() < 0.5);
     const single = (h: number, a: number) => (r.uniform() < winProb(s[h] - s[a] + model.hca, model) ? h : a);
     const run = (name: "East" | "West"): ConfBracket => {

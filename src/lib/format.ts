@@ -29,7 +29,7 @@ export const confidence = (p: number) => {
   return fav >= 0.75 ? "Strong favorite" : fav >= 0.65 ? "Likely winner" : fav >= 0.55 ? "Slight edge" : "Toss-up";
 };
 export const signed = (x: number | null | undefined, digits = 1) =>
-  x == null ? "–" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(digits)}`;
+  x == null ? "–" : `${Number(x.toFixed(digits)) > 0 ? "+" : Number(x.toFixed(digits)) < 0 ? "−" : ""}${Math.abs(x).toFixed(digits)}`;
 export const seasonLabel = (end: number) => `${end - 1}–${String(end).slice(2)}`;
 export const ordinal = (n: number) => {
   const r = n % 100;

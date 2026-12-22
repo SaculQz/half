@@ -7,8 +7,11 @@ export type LogoTeam = Pick<Team, "abbr" | "logo" | "color" | "altColor">;
 
 /** Official logo from ESPN's image host, with a team-coloured badge as a fallback if it cannot load. */
 export function TeamLogo({ team, size = 28, className = "", eager = false, ghost = false }: { team: LogoTeam; size?: number; className?: string; eager?: boolean; ghost?: boolean }) {
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(!team.logo);
   const img = useRef<HTMLImageElement>(null);
+  // Lists reuse this element for other teams.
+  const [shown, setShown] = useState(team.logo);
+  if (shown !== team.logo) { setShown(team.logo); setFailed(!team.logo); }
   // An image can fail before React attaches onError.
   useEffect(() => { if (img.current?.complete && img.current.naturalWidth === 0) setFailed(true); }, []);
   if (failed) {
