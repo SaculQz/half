@@ -27,6 +27,15 @@ METRICS = [  # key, label, higher is better, decimals, unit, words for the stren
 ]
 
 
+# Everyday box-score numbers, shown alongside the efficiency metrics above.
+BASIC = [
+    ("ppg", "Points per game", True, 1, ""), ("oppg", "Points allowed", False, 1, ""),
+    ("fgp", "Field goal %", True, 1, "%"), ("tpp", "Three-point %", True, 1, "%"),
+    ("reb", "Rebounds", True, 1, ""), ("ast", "Assists", True, 1, ""), ("tovpg", "Turnovers", False, 1, ""),
+]
+CARD_STATUSES = {"Out", "Doubtful", "Questionable", "Day-To-Day"}
+
+
 def r(x, n=1):
     return None if x is None or not np.isfinite(x) else round(float(x), n)
 
@@ -47,13 +56,15 @@ def team_static(sched) -> dict[int, dict]:
 
 
 class Builder:
-    def __init__(self, eng, games, sched, weights, now, season):
+    def __init__(self, eng, games, sched, weights, now, season, team_box=None, players=None):
         self.e, self.w, self.now, self.season = eng, weights, now, season
         self.g = games[games.season == season]
         self.all = games
         self.static = team_static(sched)
         self.avg36 = float(weights @ eng.lg_rate) * 36
+        self.players = {} if players is None else players.to_dict("index")
         self.records = self._records()
+        self.basic = self._basic(team_box)
         self.summary = self._summaries()
 
     # ------------------------------------------------------------ team numbers
@@ -91,6 +102,26 @@ class Builder:
                 out[t]["gb"] = ((lead["w"] - out[t]["w"]) + (out[t]["l"] - lead["l"])) / 2
         return out
 
+    def _basic(self, tb):
+        """Per-game averages for the season and the last 10. The Cup final is excluded, as in official stats."""
+        out = {t: {"season": {}, "last10": {}} for t in self.static}
+        if tb is None:
+            return out
+        g = self.g[self.g.final & (self.g.season_type == 2) & ~self.g.note.str.contains("Cup Championship")]
+        opp = {(x.game_id, x.home): x.away_score for x in g.itertuples()} | {(x.game_id, x.away): x.home_score for x in g.itertuples()}
+        order = {gid: i for i, gid in enumerate(g.game_id)}
+        d = tb[tb.game_id.isin(order)].copy()
+        d["seq"] = d.game_id.map(order)
+        d["oppg"] = [opp.get((a, b)) for a, b in zip(d.game_id, d.team_id)]
+        for t, x in d.sort_values("seq").groupby("team_id"):
+            for key, y in (("season", x), ("last10", x.tail(10))):
+                if t in out and len(y):
+                    out[t][key] = {
+                        "ppg": y.pts.mean(), "oppg": y.oppg.mean(), "fgp": 100 * y.fgm.sum() / y.fga.sum(),
+                        "tpp": 100 * y.tpm.sum() / y.tpa.sum(), "reb": (y.orb + y.drb).mean(), "ast": y.ast.mean(),
+                        "tovpg": y.tov.mean()}
+        return out
+
     def _summaries(self):
         s = {}
         for t in self.static:
@@ -101,16 +132,23 @@ class Builder:
             m["adjOff"], m["adjDef"] = self.e.teams[t].off, self.e.teams[t].dfn
             m["elo"] = self.e.teams[t].elo
             m["sos"] = float(np.mean([g["opp_net"] for g in gs])) if gs else None
+            m.update({k: self.basic[t]["season"].get(k) for k, *_ in BASIC})
             for n in (5, 10):
                 m[f"netL{n}"] = float(np.mean([g["net"] for g in gs[-n:]])) if gs else None
             s[t] = m
         ranks = {t: {} for t in s}
-        order = [(k, hi) for k, _, hi, *_ in METRICS] + [("elo", True), ("sos", True), ("netL5", True), ("netL10", True)]
+        order = [(k, hi) for k, _, hi, *_ in METRICS + BASIC] + [("elo", True), ("sos", True), ("netL5", True), ("netL10", True)]
         for k, hi in order:
             have = [t for t in s if s[t][k] is not None]
             for i, t in enumerate(sorted(have, key=lambda t: s[t][k], reverse=hi is not False)):
                 ranks[t][k] = i + 1
-        return {t: {"values": {k: r(v, 0 if k == "elo" else 1) for k, v in s[t].items()}, "ranks": ranks[t]} for t in s}
+        return {t: {"values": {k: r(v, 0 if k == "elo" else 1) for k, v in s[t].items()}, "ranks": ranks[t],
+                    "last10": self._last10(t)} for t in s}
+
+    def _last10(self, t):
+        gs = self.e.teams[t].games[-10:] if self.e.teams[t].season == self.season else []
+        vals = {k: float(np.mean([g[k] for g in gs])) for k, *_ in METRICS} if gs else {}
+        return {k: r(v) for k, v in (vals | self.basic[t]["last10"]).items()}
 
     def strengths(self, t):
         rk = self.summary[t]["ranks"]
@@ -120,11 +158,16 @@ class Builder:
         return {"strengths": [x for x in items if x["rank"] <= 10][:4],
                 "weaknesses": [x for x in reversed(items) if x["rank"] >= 21][:4]}
 
-    def recent(self, t, n):
+    def before(self, t, date):
+        """Games a team had played before `date`, so a finished game's page never shows its own result as form."""
+        gs = self.e.teams[t].games if self.e.teams[t].season == self.season else []
+        return [g for g in gs if date is None or g["date"] < date]
+
+    def recent(self, t, n, date=None):
         return [{"gameId": int(g["game_id"]), "date": str(g["date"]), "home": g["home"], "opp": g["opp"], "won": g["won"],
                  "pf": int(g["pf"]), "pa": int(g["pa"]), "ortg": r(g["ortg"]), "drtg": r(g["drtg"]),
                  "net": r(g["net"]), "pace": r(g["pace"]), "oppNet": r(g["opp_net"])}
-                for g in (self.e.teams[t].games[-n:] if self.e.teams[t].season == self.season else [])]
+                for g in self.before(t, date)[-n:]]
 
     def impact(self, pid):
         return r(float(self.w @ self.e.rates(pid)) * 36 - self.avg36)
@@ -148,7 +191,7 @@ class Builder:
             return (f"Opponent-adjusted net rating: {hn} {S(f['h_net'])}, {an} {S(f['a_net'])} per 100 possessions. "
                     f"Elo: {f['h_elo']:.0f} vs {f['a_elo']:.0f}.")
         if name == "Recent form":
-            a, b = (self.e.teams[f[k]].games for k in ("home", "away"))
+            a, b = (self.before(f[k], f["date"]) for k in ("home", "away"))
             t = lambda g, n: f"{sum(x['won'] for x in g[-n:])}-{len(g[-n:]) - sum(x['won'] for x in g[-n:])}"
             m = lambda g, n: S(np.mean([x["net"] for x in g[-n:]])) if g else "n/a"
             return (f"Last 5: {hn} {t(a, 5)} ({m(a, 5)} net), {an} {t(b, 5)} ({m(b, 5)}). "
@@ -191,34 +234,55 @@ class Builder:
                 "detail": self.factor_text(k, row, hc, ac, hn, an)} for k, c in contrib.items()]
         return sorted(out, key=lambda x: -abs(x["logit"]))
 
+    def averages(self, pid):
+        p = self.players.get(pid)
+        if not p or not p["gp"] == p["gp"]:
+            return {}
+        j = p["jersey"]
+        return {"jersey": str(j) if isinstance(j, str) else None, "gp": int(p["gp"]), "pts": r(p["points"]),
+                "reb": r(p["rebounds"]), "ast": r(p["assists"])}
+
     def side(self, t, row, pre, ctx):
         started = set(ctx["starter_ids"])
         players = [{"id": x["id"], "name": x["name"], "pos": x["pos"], "status": x["status"], "reason": x["reason"],
                     "source": x["src"], "playProb": r(x["p"], 2), "minutes": r(x["min"]), "impact": self.impact(x["id"]),
-                    "projectedStarter": x["id"] in started}
+                    "projectedStarter": x["id"] in started, **self.averages(x["id"])}
                    for x in sorted(ctx["rows"], key=lambda x: -x["min"]) if x["gap"] < 45 or x["status"]]
         return {"team": t, "restDays": int(row[f"{pre}_rest"]), "b2b": bool(row[f"{pre}_b2b"]),
                 "players": players[:18], "reportAt": ctx["report_at"].strftime("%Y-%m-%dT%H:%M") if ctx["report_at"] else None,
-                "reportCarried": bool(ctx["carried"]), "recent": self.recent(t, 10), **self.strengths(t)}
+                "reportCarried": bool(ctx["carried"]), "recent": self.recent(t, 10, row["date"]), **self.strengths(t)}
 
-    def meetings(self, a, b, n=8):
-        d = self.all[self.all.final & (((self.all.home == a) & (self.all.away == b)) | ((self.all.home == b) & (self.all.away == a)))]
+    def meetings(self, a, b, n=8, date=None):
+        d = self.all[self.all.final & (True if date is None else self.all.date < date) & (((self.all.home == a) & (self.all.away == b)) | ((self.all.home == b) & (self.all.away == a)))]
         return [{"gameId": int(g.game_id), "date": str(g.date), "home": int(g.home), "away": int(g.away),
                  "homeScore": int(g.home_score), "awayScore": int(g.away_score), "playoffs": g.season_type == 3}
                 for g in d.tail(n).itertuples()][::-1]
 
     # -------------------------------------------------------------- documents
-    def game_card(self, g, prob=None, kind=None):
+    def card_extras(self, g, ctx=None):
+        """Last five meetings, form and the rotation players in doubt, as they stood before the game."""
+        met = self.meetings(g.home, g.away, 5, g.date)
+        won = sum((m["home"] if m["homeScore"] > m["awayScore"] else m["away"]) == g.home for m in met)
+        out = {"h2h": {"home": won, "away": len(met) - won},
+               "homeForm": [x["won"] for x in self.before(g.home, g.date)[-5:]],
+               "awayForm": [x["won"] for x in self.before(g.away, g.date)[-5:]], "injuries": []}
+        if ctx:
+            for t, c in ((g.away, ctx[2]), (g.home, ctx[1])):
+                xs = sorted([x for x in c["rows"] if x["status"] in CARD_STATUSES and x["min"] >= 18], key=lambda x: -x["min"])
+                out["injuries"] += [{"team": int(t), "name": x["name"], "status": x["status"]} for x in xs[:4]]
+        return out
+
+    def game_card(self, g, prob=None, kind=None, ctx=None):
         rec = lambda t: f"{self.records[t]['w']}-{self.records[t]['l']}"
         return {"gameId": int(g.game_id), "tip": iso(g.tip), "date": str(g.date), "home": int(g.home), "away": int(g.away),
                 "homeRecord": rec(g.home), "awayRecord": rec(g.away), "venue": g.venue, "city": g.city, "tv": g.tv,
                 "note": g.note, "neutral": bool(g.neutral), "final": bool(g.final),
                 "homeScore": int(g.home_score) if g.final else None, "awayScore": int(g.away_score) if g.final else None,
-                "homeProb": r(prob, 4), "probKind": kind}
+                "homeProb": r(prob, 4), "probKind": kind, **self.card_extras(g, ctx)}
 
     def teams_doc(self):
         return {"season": self.season, "metrics": [
-            {"key": k, "label": lab, "higherIsBetter": hi, "decimals": d, "unit": u} for k, lab, hi, d, u, _ in METRICS],
+            {"key": k, "label": lab, "higherIsBetter": hi, "decimals": d, "unit": u} for k, lab, hi, d, u, *_ in METRICS + BASIC],
             "teams": [{**self.static[t], "record": self.records[t], **self.summary[t],
                        "form": [x["won"] for x in self.recent(t, 10)], "next": self.schedule(t, 1)}
                       for t in sorted(self.static, key=lambda t: self.static[t]["fullName"])]}
@@ -226,7 +290,7 @@ class Builder:
     def team_doc(self, t):
         rows, _, rep = self.e.roster_status(t, self.now.date(), self.now, True)
         roster = [{"id": x["id"], "name": x["name"], "pos": x["pos"], "minutes": r(x["min"]), "impact": self.impact(x["id"]),
-                   "status": x["status"], "reason": x["reason"]}
+                   "status": x["status"], "reason": x["reason"], **self.averages(x["id"])}
                   for x in sorted(rows, key=lambda x: -x["min"]) if x["gap"] < 60 or x["status"]][:18]
         return {"team": t, "games": self.recent(t, 110), "upcoming": self.schedule(t, 12), "roster": roster, **self.strengths(t)}
 

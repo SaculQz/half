@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SeasonChart } from "@/components/charts";
 import { TeamLogo } from "@/components/team-logo";
-import { Back, Empty, Section, Stat, Status } from "@/components/ui";
-import { teamColor } from "@/lib/color";
+import { Back, Empty, Form, Panel, Section, Status } from "@/components/ui";
+import { deepColor, teamColor } from "@/lib/color";
 import { getGames, getTeam, getTeams } from "@/lib/data";
 import { day, ordinal, pct, signed, time } from "@/lib/format";
 
@@ -30,64 +30,56 @@ export default async function TeamPage({ params }: Props) {
   const by = Object.fromEntries(teams.map((t) => [t.id, t]));
   const card = Object.fromEntries(games.map((g) => [g.gameId, g]));
   const r = team.record;
+  const color = teamColor(team);
+  const big: [string, string, string][] = [
+    ["Offense", team.values.ortg?.toFixed(1) ?? "–", team.ranks.ortg ? `${ordinal(team.ranks.ortg)} in the NBA` : ""],
+    ["Defense", team.values.drtg?.toFixed(1) ?? "–", team.ranks.drtg ? `${ordinal(team.ranks.drtg)} in the NBA` : ""],
+    ["Net rating", signed(team.values.net), team.ranks.net ? `${ordinal(team.ranks.net)} in the NBA` : ""],
+    ["Home", r.home, `${r.away} away`],
+  ];
   return (
     <div className="space-y-12">
-      <div>
-        <Back href="/teams">All teams</Back>
-        <div className="mt-5 flex items-center gap-5"><TeamLogo team={team} size={84} />
-          <div><h1>{team.fullName}</h1><p className="num mt-1 text-soft">{r.w}-{r.l}, {ordinal(r.seed)} in the {team.conference}, {team.division} Division</p></div></div>
-        <div className="mt-6 h-[3px] w-full" style={{ background: teamColor(team) }} />
-        <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Offensive rating" value={team.values.ortg?.toFixed(1) ?? "–"} note={team.ranks.ortg && `${ordinal(team.ranks.ortg)} in the league`} />
-          <Stat label="Defensive rating" value={team.values.drtg?.toFixed(1) ?? "–"} note={team.ranks.drtg && `${ordinal(team.ranks.drtg)} in the league`} />
-          <Stat label="Net rating" value={signed(team.values.net)} note={team.ranks.net && `${ordinal(team.ranks.net)} in the league`} />
-          <Stat label="Last 10" value={r.l10} note={`${signed(team.values.netL10)} net rating`} />
-          <Stat label="Home" value={r.home} note={`${r.away} on the road`} />
-          <Stat label="Streak" value={r.streak || "–"} note={`${r.conf} vs the ${team.conference}`} />
-        </div>
+      <div className="relative -mx-4 -mt-5 overflow-hidden p-4 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:p-8" style={{ background: `linear-gradient(120deg, ${deepColor(team)}, color-mix(in oklab, ${deepColor(team)} 35%, var(--color-panel)))` }}>
+        <TeamLogo team={team} size={560} eager ghost className="absolute -top-20 -right-32 max-w-none opacity-15" />
+        <div className="relative"><Back href="/teams">All teams</Back>
+          <div className="mt-6 flex items-center gap-5 sm:gap-8"><TeamLogo team={team} size={150} eager className="max-sm:!h-24 max-sm:!w-24" />
+            <div className="min-w-0"><h1 className="sm:!text-5xl">{team.fullName}</h1><p className="num mt-2 text-lg text-white/85"><span className="score text-3xl text-white">{r.w}-{r.l}</span> &nbsp;{ordinal(r.seed)} in the {team.conference}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3"><Form games={team.form} wrap />{r.streak && <span className="text-[15px] font-semibold">{r.streak.startsWith("W") ? "Won" : "Lost"} {r.streak.slice(1)} straight</span>}</div></div></div>
+          <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">{big.map(([k, v, n]) => <div key={k} className="rounded-2xl bg-night/65 p-4"><div className="text-[15px] text-white/80">{k}</div><div className="score mt-1 text-4xl">{v}</div><div className="mt-1 text-[15px] text-white/75">{n}</div></div>)}</div></div>
       </div>
 
-      <Section title="Season so far" note="Gray bars are net rating in each game. The colored line is the five-game average.">
-        {doc.games.length ? <div className="border border-line bg-panel p-3"><SeasonChart games={doc.games.map((g) => ({ ...g, oppAbbr: by[g.opp].abbr }))} color={teamColor(team)} name={team.name} /></div> : <Empty title="No games played yet this season" />}
+      <Section title="Season so far" note="Net rating in every game. Colored bars are wins, gray bars are losses, and the white line is the five-game average.">
+        {doc.games.length ? <Panel className="p-3 sm:p-6"><SeasonChart games={doc.games.map((g) => ({ ...g, oppAbbr: by[g.opp].abbr }))} color={color} name={team.name} /></Panel> : <Empty title="No games played yet this season" />}
       </Section>
 
-      <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
-        <Section title="Upcoming games">
-          {doc.upcoming.length ? <table className="num text-sm"><tbody>{doc.upcoming.map((g) => {
+      <div className="grid gap-x-6 gap-y-12 lg:grid-cols-2">
+        <Section title="Next games">
+          <Panel className="overflow-hidden">{doc.upcoming.length ? <ul>{doc.upcoming.slice(0, 8).map((g) => {
             const c = card[g.gameId]; const p = c?.homeProb == null ? null : g.home ? c.homeProb : 1 - c.homeProb;
-            return <tr key={g.gameId} className="border-b border-line"><td className="py-2.5 pr-3 text-soft">{day(g.tip)}<span className="hidden text-dim sm:inline">, {time(g.tip)}</span></td>
-              <td className="py-2.5"><Link href={p === null ? `/teams/${by[g.opp].slug}` : `/games/${g.gameId}`} className="flex items-center gap-2 hover:underline"><span className="w-5 text-dim">{g.home ? "vs" : "at"}</span><TeamLogo team={by[g.opp]} size={20} />{by[g.opp].name}</Link></td>
-              <td className="py-2.5 text-right font-medium">{p === null ? <span className="text-dim">–</span> : pct(p)}</td></tr>;
-          })}</tbody></table> : <Empty title="No games left on the schedule" />}
-          <p className="mt-3 text-[13px] text-dim">Win probabilities appear about two days before each game.</p>
+            return <li key={g.gameId} className="border-b border-line last:border-0"><Link href={c ? `/games/${g.gameId}` : `/teams/${by[g.opp].slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-raised"><TeamLogo team={by[g.opp]} size={38} />
+              <span className="min-w-0 flex-1"><span className="block font-bold">{g.home ? "vs" : "at"} {by[g.opp].name}</span><span className="num text-[15px] text-dim">{day(g.tip)}, {time(g.tip)}</span></span>
+              {p !== null && <span className={`score text-2xl ${p >= 0.5 ? "text-good" : "text-soft"}`}>{pct(p)}</span>}</Link></li>;
+          })}</ul> : <p className="p-5 text-soft">No games left on the schedule.</p>}</Panel>
+          <p className="mt-3 text-[14px] text-dim">Chances to win appear about two days before each game.</p>
         </Section>
         <Section title="Recent results">
-          {doc.games.length ? <table className="num text-sm"><tbody>{doc.games.slice(-12).reverse().map((g) => (
-            <tr key={g.gameId} className="border-b border-line"><td className="py-2.5 pr-3 text-soft">{day(g.date)}</td>
-              <td className="py-2.5"><Link href={`/teams/${by[g.opp].slug}`} className="flex items-center gap-2 hover:underline"><span className="w-5 text-dim">{g.home ? "vs" : "at"}</span><TeamLogo team={by[g.opp]} size={20} />{by[g.opp].name}</Link></td>
-              <td className="py-2.5 text-right"><span className={g.won ? "font-medium text-turf" : "text-soft"}>{g.won ? "W" : "L"}</span> {Math.max(g.pf, g.pa)}–{Math.min(g.pf, g.pa)}</td></tr>))}</tbody></table> : <Empty title="No results yet" />}
+          <Panel className="overflow-hidden">{doc.games.length ? <ul>{doc.games.slice(-8).reverse().map((g) => (
+            <li key={g.gameId} className="border-b border-line last:border-0"><Link href={card[g.gameId] ? `/games/${g.gameId}` : `/teams/${by[g.opp].slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-raised"><Form games={[g.won]} /><TeamLogo team={by[g.opp]} size={38} />
+              <span className="min-w-0 flex-1"><span className="block font-bold">{g.home ? "vs" : "at"} {by[g.opp].name}</span><span className="text-[15px] text-dim">{day(g.date)}</span></span><span className="score text-2xl">{g.pf}–{g.pa}</span></Link></li>))}</ul> : <p className="p-5 text-soft">No results yet.</p>}</Panel>
         </Section>
-        <Section title="Rankings" note="League rank out of 30, best first.">
-          <table className="num text-sm"><tbody>{metrics.map((m) => (
-            <tr key={m.key} className="border-b border-line"><td className="py-2 pr-3 text-soft">{m.label}</td><td className="py-2 text-right">{team.values[m.key]?.toFixed(m.decimals) ?? "–"}{m.unit}</td>
-              <td className="w-28 py-2 pl-4"><Rank rank={team.ranks[m.key]} neutral={m.higherIsBetter === null} /></td></tr>))}</tbody></table>
+        <Section title="League rankings" note="Longer bars rank higher among the 30 teams.">
+          <Panel className="space-y-3 p-4 sm:p-6">{metrics.filter((m) => m.higherIsBetter !== null && team.ranks[m.key]).map((m) => (
+            <div key={m.key}><div className="num flex items-baseline justify-between"><span className="text-[15px] text-soft">{m.label}</span><span><span className="text-[15px] text-dim">{team.values[m.key]?.toFixed(m.decimals)}{m.unit}</span> <b className="ml-2 inline-block w-10 text-right">{ordinal(team.ranks[m.key])}</b></span></div>
+              <div className="mt-1 h-2.5 rounded-full bg-raised" aria-hidden><div className="h-full rounded-full" style={{ width: `${((31 - team.ranks[m.key]) / 30) * 100}%`, background: color }} /></div></div>))}</Panel>
         </Section>
         <Section title="Rotation" note="Impact is estimated points per 36 minutes above an average player, from box scores only.">
-          <table className="num text-sm"><thead><tr className="border-b border-line text-left"><th className="py-2">Player</th><th className="px-2 text-right">Min</th><th className="pl-2 text-right">Impact</th></tr></thead>
-            <tbody>{doc.roster.map((p) => (
-              <tr key={p.id} className="border-b border-line"><td className="py-2">{p.name} <span className="text-dim">{p.pos}</span>{p.status && <span className="block text-[13px]"><Status status={p.status} /></span>}</td>
-                <td className="px-2 text-right text-soft">{p.minutes.toFixed(0)}</td><td className="pl-2 text-right">{signed(p.impact)}</td></tr>))}</tbody></table>
+          <Panel className="overflow-hidden"><table className="num"><thead><tr className="text-right"><th className="py-2.5 pl-4 text-left">Player</th>{doc.roster.some((p) => p.pts != null) && <><th className="px-1.5">PTS</th><th className="px-1.5">REB</th><th className="px-1.5">AST</th></>}<th className="pr-4 pl-1.5">Impact</th></tr></thead>
+            <tbody>{doc.roster.slice(0, 13).map((p) => (
+              <tr key={p.id} className="border-t border-line text-right"><td className="w-full max-w-0 py-2 pl-4"><div className="flex items-center gap-3 text-left"><span aria-hidden className="score grid h-9 w-9 shrink-0 place-items-center rounded-lg text-base" style={{ background: deepColor(team) }}>{p.jersey ?? p.name[0]}</span><span className="min-w-0 font-semibold"><span className="block truncate">{p.name}</span>{p.status && <span className="block text-[14px]"><Status status={p.status} /></span>}</span></div></td>
+                {doc.roster.some((x) => x.pts != null) && <><td className="px-1.5 font-bold">{p.pts?.toFixed(1) ?? "–"}</td><td className="px-1.5 text-soft">{p.reb?.toFixed(1) ?? "–"}</td><td className="px-1.5 text-soft">{p.ast?.toFixed(1) ?? "–"}</td></>}
+                <td className={`pr-4 pl-1.5 font-bold ${p.impact > 0 ? "text-good" : "text-soft"}`}>{signed(p.impact)}</td></tr>))}</tbody></table></Panel>
         </Section>
       </div>
     </div>
-  );
-}
-
-function Rank({ rank, neutral }: { rank?: number; neutral: boolean }) {
-  if (!rank) return null;
-  return (
-    <span className="flex items-center gap-2"><span className="relative h-px flex-1 bg-rule" aria-hidden>
-      <span className={`absolute -top-1 h-[9px] w-[3px] ${neutral ? "bg-dim" : rank <= 10 ? "bg-turf" : "bg-soft"}`} style={{ left: `${((30 - rank) / 29) * 100}%` }} /></span>
-      <span className="w-8 text-right text-dim">{ordinal(rank)}</span></span>
   );
 }

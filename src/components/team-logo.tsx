@@ -1,23 +1,26 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Team } from "@/lib/types";
-import { teamColor } from "@/lib/color";
+import { deepColor } from "@/lib/color";
 
-/** Official logo from ESPN's image host, with the abbreviation as a fallback if it cannot load. */
-export function TeamLogo({ team, size = 28 }: { team: Pick<Team, "abbr" | "logo" | "color" | "altColor">; size?: number }) {
+export type LogoTeam = Pick<Team, "abbr" | "logo" | "color" | "altColor">;
+
+/** Official logo from ESPN's image host, with a team-coloured badge as a fallback if it cannot load. */
+export function TeamLogo({ team, size = 28, className = "", eager = false, ghost = false }: { team: LogoTeam; size?: number; className?: string; eager?: boolean; ghost?: boolean }) {
   const [failed, setFailed] = useState(false);
   const img = useRef<HTMLImageElement>(null);
   // An image can fail before React attaches onError.
   useEffect(() => { if (img.current?.complete && img.current.naturalWidth === 0) setFailed(true); }, []);
   if (failed) {
+    if (ghost) return null;
     return (
-      <span aria-hidden className="figure inline-flex shrink-0 items-center justify-center border-b-2 text-ink"
-        style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36), borderColor: teamColor(team) }}>
+      <span aria-hidden className={`logo score inline-flex shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/20 ${className}`}
+        style={{ width: size, height: size, fontSize: Math.max(9, size * 0.3), background: deepColor(team) }}>
         {team.abbr}
       </span>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element -- remote logos are already small; optimising them costs quota
-  return <img ref={img} src={team.logo} alt="" width={size} height={size} loading="lazy" decoding="async"
-    className="shrink-0 object-contain" style={{ width: size, height: size }} onError={() => setFailed(true)} />;
+  return <img ref={img} src={team.logo} alt="" width={size} height={size} loading={eager ? "eager" : "lazy"} decoding="async"
+    className={`logo shrink-0 object-contain ${className}`} style={{ width: size, height: size }} onError={() => setFailed(true)} />;
 }

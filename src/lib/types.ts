@@ -5,6 +5,9 @@ export interface Game {
   homeRecord: string; awayRecord: string; venue: string; city: string; tv: string; note: string;
   neutral: boolean; final: boolean; homeScore: number | null; awayScore: number | null;
   homeProb: number | null; probKind: ProbKind;
+  // Added with the redesign; documents published before it do not have these.
+  h2h?: { home: number; away: number }; homeForm?: boolean[]; awayForm?: boolean[];
+  injuries?: { team: number; name: string; status: string }[];
 }
 export interface GamesDoc { generatedAt: string; games: Game[] }
 
@@ -17,7 +20,7 @@ export interface Upcoming { gameId: number; tip: string; home: boolean; opp: num
 export interface Team {
   id: number; abbr: string; slug: string; city: string; name: string; fullName: string;
   color: string; altColor: string; logo: string; conference: "East" | "West"; division: string;
-  record: TeamRecord; values: Record<string, number | null>; ranks: Record<string, number>;
+  record: TeamRecord; values: Record<string, number | null>; ranks: Record<string, number>; last10?: Record<string, number | null>;
   form: boolean[]; next: Upcoming[];
 }
 export interface TeamsDoc { season: number; metrics: Metric[]; teams: Team[] }
@@ -29,6 +32,7 @@ export interface TeamGame {
 export interface Trait { label: string; metric: string; rank: number; value: number; unit: string }
 export interface RosterPlayer {
   id: number; name: string; pos: string; minutes: number; impact: number; status: string | null; reason: string;
+  jersey?: string | null; gp?: number; pts?: number | null; reb?: number | null; ast?: number | null;
 }
 export interface TeamDoc {
   team: number; games: TeamGame[]; upcoming: Upcoming[]; roster: RosterPlayer[]; strengths: Trait[]; weaknesses: Trait[];
@@ -44,7 +48,7 @@ export interface Meeting {
   gameId: number; date: string; home: number; away: number; homeScore: number; awayScore: number; playoffs: boolean;
 }
 export interface MatchupDoc {
-  generatedAt: string; game: Game; logit: number; factors: Factor[]; home: Side; away: Side; meetings: Meeting[];
+  generatedAt: string; game: Game; logit: number | null; factors: Factor[]; home: Side; away: Side; meetings: Meeting[];
   history: { at: string; homeProb: number }[];
 }
 

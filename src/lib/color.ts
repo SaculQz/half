@@ -37,10 +37,14 @@ const best = (t: Pick<Team, "color" | "altColor">): Lch => {
 
 export const teamColor = (t: Pick<Team, "color" | "altColor">) => css(best(t));
 
+/** The same hue, dark enough for white text and a logo to sit on. */
+const sink = ([l, c, h]: Lch): Lch => [Math.min(0.42, Math.max(0.3, l * 0.62)), Math.min(c, 0.15), h];
+export const deepColor = (t: Pick<Team, "color" | "altColor">) => css(sink(best(t)));
+
 /** Two colours that can be told apart when the teams share a chart. */
 export function matchColors(home: Pick<Team, "color" | "altColor">, away: Pick<Team, "color" | "altColor">) {
   const h = best(home);
   const options: Lch[] = [best(away), lift(away.altColor), lift(away.color), [0.86, 0.005, 140]];
   const a = options.find((o) => distance(o, h) > 0.15) ?? options[3];
-  return { home: css(h), away: css(a) };
+  return { home: css(h), away: css(a), homeDeep: css(sink(h)), awayDeep: css(sink(a)) };
 }

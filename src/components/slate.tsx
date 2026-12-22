@@ -1,124 +1,161 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Game, LiveGame, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
-import { day, etDate, longDay, split, time } from "@/lib/format";
+import { confidence, dayParts, etDate, longDay, split, time } from "@/lib/format";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
-import { Empty, Outcome } from "./ui";
+import { Empty, Form, LiveDot, Outcome, statusColor } from "./ui";
+import { useLive } from "./use-live";
 
-const POLL_MS = 60_000;
+type Teams = Record<number, Team>;
 
-/** Polls live scores, but only while the visible day could have a game in progress. */
-function useLive(date: string, enabled: boolean) {
-  const [state, setState] = useState<{ games: Record<number, LiveGame>; failed: boolean; at: string | null }>({ games: {}, failed: false, at: null });
-  useEffect(() => {
-    if (!enabled) return;
-    let stop = false;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch(`/api/live?date=${date}`);
-        if (!res.ok) throw new Error(String(res.status));
-        const doc = (await res.json()) as { games: LiveGame[]; fetchedAt: string };
-        if (!stop) setState({ games: Object.fromEntries(doc.games.map((g) => [g.gameId, g])), failed: false, at: doc.fetchedAt });
-      } catch {
-        if (!stop) setState((s) => ({ ...s, failed: true }));
-      }
-    };
-    load();
-    const t = setInterval(load, POLL_MS);
-    document.addEventListener("visibilitychange", load);
-    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", load); };
-  }, [date, enabled]);
-  return state;
-}
+/** Best game of the day: the pair of teams with the highest combined winning percentage. */
+const headliner = (games: Game[], teams: Teams) =>
+  games.length < 3 ? null : [...games].sort((a, b) => quality(b, teams) - quality(a, teams))[0];
+const quality = (g: Game, t: Teams) => (t[g.home].record.pct ?? 0) + (t[g.away].record.pct ?? 0);
 
-export function Slate({ games, teams, now }: { games: Game[]; teams: Record<number, Team>; now: string }) {
+export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now: string }) {
   const dates = useMemo(() => [...new Set(games.map((g) => g.date))].sort(), [games]);
   const today = etDate(new Date(now));
   const [date, setDate] = useState(() => dates.find((d) => d >= today) ?? dates.at(-1) ?? "");
   const shown = games.filter((g) => g.date === date);
-  const tabs = useRef<HTMLDivElement>(null);
-  useEffect(() => { // bring the chosen day into view on narrow screens, without moving the page
-    const box = tabs.current, on = box?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (box && on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
-  }, [date]);
   const live = useLive(date, shown.some((g) => !g.final) && date <= today);
-  if (!dates.length) return <Empty title="No games scheduled">The next slate appears here as soon as the league publishes it.</Empty>;
+  if (!dates.length) return <Empty title="No games scheduled">The next games appear here as soon as the league publishes them.</Empty>;
 
+  const top = headliner(shown, teams);
+  const rest = shown.filter((g) => g !== top);
+  const card = (g: Game, big = false) => (
+    <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} home={teams[g.home]} away={teams[g.away]} started={g.final || new Date(g.tip) <= new Date(now)} big={big} />
+  );
+  const heading = date === today ? "Today’s games" : longDay(date);
   return (
     <div>
-      <div ref={tabs} className="-mx-4 flex overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0" role="group" aria-label="Choose a day">
-        {dates.map((d) => (
-          <button key={d} type="button" onClick={() => setDate(d)} aria-pressed={d === date}
-            className={`shrink-0 px-3.5 py-2.5 text-sm whitespace-nowrap ${d === date ? "text-ink shadow-[inset_0_-2px_0_var(--color-turf)]" : "text-dim hover:text-ink"}`}>
-            {d === today ? "Today" : day(d)}
-          </button>
-        ))}
+      <DateRail dates={dates} value={date} today={today} counts={games} onChange={setDate} />
+      <div className="mt-6 mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+        <h1>{heading}</h1>
+        <p className="text-[15px] text-dim">
+          {live.failed ? <span className="text-warn">Live scores are unavailable. Retrying every minute.</span>
+            : live.at ? <>Scores updated {time(live.at)}</> : `${shown.length} ${shown.length === 1 ? "game" : "games"}`}
+        </p>
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4">
-        <p className="text-soft">{longDay(date)}, {shown.length} {shown.length === 1 ? "game" : "games"}</p>
-        {live.failed ? <p className="text-sm text-warn">Live scores are unavailable right now. Retrying every minute.</p>
-          : live.at && <p className="text-sm text-dim">Scores updated {time(live.at)}</p>}
-      </div>
-      <ul className="-mx-4 divide-y divide-line border-y border-line bg-panel sm:mx-0 sm:border-x">
-        {shown.map((g) => <Row key={g.gameId} game={g} live={live.games[g.gameId]} home={teams[g.home]} away={teams[g.away]} started={g.final || new Date(g.tip) <= new Date(now)} />)}
-      </ul>
+      {top && <div className="mb-4">{card(top, true)}</div>}
+      <div className="grid gap-4 lg:grid-cols-2">{rest.map((g) => card(g))}</div>
     </div>
   );
 }
 
-function Row({ game: g, live, home, away, started }: { game: Game; live?: LiveGame; home: Team; away: Team; started: boolean }) {
-  const colors = matchColors(home, away);
+function DateRail({ dates, value, today, counts, onChange }: { dates: string[]; value: string; today: string; counts: Game[]; onChange: (d: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { // centre the chosen day without moving the page
+    const el = box.current, on = el?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (el && on) el.scrollTo({ left: on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [value]);
+  const i = dates.indexOf(value);
+  const arrow = (step: number, label: string, glyph: string) => (
+    <button type="button" aria-label={label} disabled={!dates[i + step]} onClick={() => onChange(dates[i + step])}
+      className="hidden h-16 w-10 shrink-0 place-items-center rounded-xl bg-panel text-xl text-soft ring-1 ring-line enabled:hover:bg-raised disabled:opacity-30 sm:grid">{glyph}</button>
+  );
+  return (
+    <div className="flex items-center gap-2">
+      {arrow(-1, "Previous day", "‹")}
+      <div ref={box} role="group" aria-label="Choose a day" className="rail -mx-4 flex flex-1 gap-2 px-4 sm:mx-0 sm:px-0">
+        {dates.map((d) => {
+          const p = dayParts(d);
+          const on = d === value;
+          const n = counts.filter((g) => g.date === d).length;
+          return (
+            <button key={d} type="button" aria-pressed={on} onClick={() => onChange(d)} aria-label={`${longDay(d)}, ${n} games`}
+              className={`flex h-16 min-w-[4.75rem] flex-1 shrink-0 flex-col items-center justify-center rounded-xl px-2 transition-colors ${on ? "bg-linear-to-br from-blue to-violet text-[#050817]" : "bg-panel text-soft ring-1 ring-line ring-inset hover:bg-raised hover:text-ink"}`}>
+              <span className="text-[13px] font-semibold">{d === today ? "Today" : p.weekday}</span>
+              <span className="score text-xl">{p.num}</span>
+            </button>
+          );
+        })}
+      </div>
+      {arrow(1, "Next day", "›")}
+    </div>
+  );
+}
+
+function GameCard({ game: g, live, home, away, started, big }: { game: Game; live?: LiveGame; home: Team; away: Team; started: boolean; big: boolean }) {
+  const c = matchColors(home, away);
   const state = g.final ? "post" : live?.state ?? "pre";
   const hs = g.final ? g.homeScore : live?.homeScore ?? null;
   const as = g.final ? g.awayScore : live?.awayScore ?? null;
   const p = g.homeProb;
   const odds = p === null ? null : split(p);
+  const fav = p === null ? null : p >= 0.5 ? home : away;
   const status = state === "post" ? "Final" : state === "in" ? live!.detail : started ? "Started" : time(g.tip);
+  const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
+  const label = `${away.name} at ${home.name}, ${status}${fav ? `, ${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
 
-  const side = (t: Team, record: string, score: number | null, prob: number | null, shown: string, end: boolean) => {
-    const fav = prob !== null && prob >= 0.5;
+  const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
+    <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${big ? "md:flex-row md:gap-6 md:text-left" : ""} ${big && end ? "md:flex-row-reverse md:text-right" : ""}`}>
+      <TeamLogo team={t} size={big ? 128 : 76} eager={big} className={big ? "max-md:!h-24 max-md:!w-24" : ""} />
+      <div className={`flex min-w-0 flex-col items-center gap-1.5 ${big ? (end ? "md:items-end" : "md:items-start") : ""}`}>
+        <div className={`leading-tight font-bold [font-stretch:108%] ${big ? "text-xl md:text-3xl" : "text-lg"}`}>{t.name}</div>
+        <div className="num text-[15px] text-soft">{record}</div>
+        <Form games={form ?? t.form.slice(-5)} size={big ? "md" : "sm"} />
+      </div>
+    </div>
+  );
+  const out = (t: Team) => (g.injuries ?? []).filter((i) => i.team === t.id);
+  const injuries = (t: Team, end: boolean) => {
+    const xs = out(t);
     return (
-      <div className={`flex min-w-0 items-center gap-3 ${end ? "md:flex-row-reverse md:text-right" : ""}`}>
-        <TeamLogo team={t} size={34} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{t.name}</div>
-          <div className="num text-[13px] text-dim">{record}</div>
-        </div>
-        {score !== null && <div className="figure w-10 text-center text-lg text-soft">{score}</div>}
-        <div className={`figure w-14 text-right text-2xl ${end ? "md:text-left" : ""} ${fav ? "text-ink" : "text-dim"}`}>{shown}</div>
+      <div className={`min-w-0 ${end ? "text-right" : ""}`}>
+        {xs.length ? xs.slice(0, 2).map((i) => (
+          <div key={i.name} className="truncate text-[14px] text-soft">{i.name.replace(/^(\S)\S* /, "$1. ")} <span className={`font-semibold ${statusColor(i.status)}`}>{i.status === "Day-To-Day" ? "Day to day" : i.status}</span></div>
+        )) : <div className="text-[14px] text-dim">No key injuries</div>}
+        {xs.length > 2 && <div className="text-[14px] text-dim">+{xs.length - 2} more</div>}
       </div>
     );
   };
 
-  const label = `${away.name} at ${home.name}, ${status}${p === null ? "" : `, ${p >= 0.5 ? home.name : away.name} ${p >= 0.5 ? odds!.home : odds!.away}`}`;
-  const body = (
-    <div className="grid grid-cols-1 items-center gap-x-5 gap-y-2.5 py-4 md:grid-cols-[6.5rem_minmax(0,1fr)_minmax(9rem,1.1fr)_minmax(0,1fr)]">
-      <div className="flex items-baseline justify-between gap-2 text-sm md:block">
-        <span className={state === "in" ? "font-medium text-turf" : "text-soft"}>{status}</span>
-        <span className="block truncate text-[13px] text-dim">{g.note || g.tv}</span>
-      </div>
-      {side(away, g.awayRecord, as, p === null ? null : 1 - p, odds?.away ?? "", false)}
-      <div className="order-last md:order-none">
-        {p === null
-          ? <p className="text-[13px] text-dim md:text-center">No forecast was recorded before tip-off</p>
-          : <ProbBar homeProb={p} homeColor={colors.home} awayColor={colors.away} />}
-        {p !== null && state === "post" && hs !== null && as !== null && (
-          <p className="mt-2 text-[13px] text-dim md:text-center">
-            <Outcome correct={p > 0.5 === hs > as} />{g.probKind === "simulated" && <span> (backtest)</span>}
-          </p>
-        )}
-      </div>
-      {side(home, g.homeRecord, hs, p, odds?.home ?? "", true)}
-    </div>
-  );
-  const linked = g.probKind === "recorded" || g.probKind === "preview";
   return (
-    <li>
-      {linked ? <Link href={`/games/${g.gameId}`} aria-label={label} className="block px-4 hover:bg-raised">{body}</Link> : <div className="px-4">{body}</div>}
-    </li>
+    <Link href={`/games/${g.gameId}`} aria-label={label} style={vars} className="card duel group relative block overflow-hidden rounded-2xl border border-line">
+      <div className={big ? "p-4 sm:p-6" : "p-4"}>
+        <div className="flex items-center justify-between gap-3 text-[15px]">
+          <span className="flex items-center gap-2 font-semibold">
+            {state === "in" && <LiveDot />}
+            <span className={state === "in" ? "text-white" : ""}>{status}</span>
+            {(g.tv || g.note) && <span className="hidden truncate font-normal text-soft sm:inline">{g.note || g.tv}</span>}
+          </span>
+          {big && <span className="rounded-full bg-night/60 px-3 py-1 text-[14px] font-semibold">Matchup of the day</span>}
+        </div>
+        <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 ${big ? "md:gap-6 md:py-3" : ""}`}>
+          {side(away, g.awayRecord, g.awayForm, false)}
+          <div className="text-center">
+            {hs !== null && as !== null ? (
+              <div className={`score flex items-center gap-2 ${big ? "text-4xl md:text-6xl" : "text-3xl"}`}>
+                <span className={as > hs ? "" : "text-soft/70"}>{as}</span><span className="text-dim text-xl">–</span><span className={hs > as ? "" : "text-soft/70"}>{hs}</span>
+              </div>
+            ) : <div className={`score text-dim ${big ? "text-4xl md:text-5xl" : "text-2xl"}`}>at</div>}
+            {g.h2h && g.h2h.home + g.h2h.away > 0 && (
+              <div className="num mt-2 text-[13px] leading-tight text-soft">Last {g.h2h.home + g.h2h.away} meetings<br />
+                <span className="text-[15px] font-bold text-ink">{g.h2h.away}–{g.h2h.home}{g.h2h.away !== g.h2h.home && ` ${g.h2h.away > g.h2h.home ? away.abbr : home.abbr}`}</span></div>
+            )}
+          </div>
+          {side(home, g.homeRecord, g.homeForm, true)}
+        </div>
+        {p !== null ? (
+          <div className="mt-4">
+            <div className="mb-2 flex items-end justify-between gap-2">
+              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
+              <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
+                {state === "post" && hs !== null && as !== null
+                  ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick: {fav!.name}</Outcome>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
+                  : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{confidence(p)}</span></>}
+              </span>
+              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
+            </div>
+            <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
+          </div>
+        ) : <p className="mt-4 rounded-lg bg-night/50 px-3 py-2.5 text-center text-[14px] text-soft">This game started before a forecast was recorded</p>}
+        {g.injuries && <div className="mt-3 grid grid-cols-2 gap-4">{injuries(away, false)}{injuries(home, true)}</div>}
+      </div>
+    </Link>
   );
 }

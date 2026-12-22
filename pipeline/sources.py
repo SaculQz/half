@@ -148,6 +148,22 @@ def load_player_box(seasons) -> pd.DataFrame:
     return p.drop_duplicates(["game_id", "athlete_id"])
 
 
+def load_player_season(season: int) -> pd.DataFrame:
+    """Per-game averages and jersey numbers for the season in progress (display only, never a model input)."""
+    p = _read("player_box", season, ["game_id", "athlete_id", "athlete_jersey", "minutes", "points", "rebounds", "assists",
+                                     "field_goals_made", "field_goals_attempted"])
+    p = p.dropna(subset=["athlete_id"]).drop_duplicates(["game_id", "athlete_id"])
+    jersey = p.sort_values("game_id").groupby("athlete_id").athlete_jersey.last()
+    num = ["minutes", "points", "rebounds", "assists", "field_goals_made", "field_goals_attempted"]
+    p[num] = p[num].apply(pd.to_numeric, errors="coerce")
+    p = p[p.minutes > 0]
+    g = p.groupby("athlete_id")
+    out = g[num].mean()
+    out["gp"], out["jersey"] = g.size(), jersey
+    out.index = out.index.astype(int)
+    return out
+
+
 def load_injury_reports(seasons, team_ids: dict[str, int]) -> dict:
     """{(team_id, date): [(published_at_et, submitted, {norm_name: (status, reason, name)})]}, oldest first.
 

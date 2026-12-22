@@ -1,14 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function Section({ title, note, children, action }: { title: string; note?: ReactNode; children: ReactNode; action?: ReactNode }) {
+export function Section({ id, title, note, children, action }: { id?: string; title: string; note?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="border-t border-line pt-5">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="max-w-2xl">
-          <h2>{title}</h2>
-          {note && <p className="mt-1 text-sm text-dim">{note}</p>}
-        </div>
+    <section id={id} className="min-w-0">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="max-w-2xl"><h2>{title}</h2>{note && <p className="mt-1 text-[15px] text-dim">{note}</p>}</div>
         {action}
       </div>
       {children}
@@ -16,21 +13,15 @@ export function Section({ title, note, children, action }: { title: string; note
   );
 }
 
+export const Panel = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
+  <div className={`rounded-2xl border border-line bg-panel ${className}`}>{children}</div>
+);
+
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="border border-dashed border-rule px-5 py-8">
-      <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 max-w-xl text-sm text-soft">{children}</div>}
-    </div>
-  );
-}
-
-export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
-  return (
-    <div>
-      <div className="text-[13px] text-dim">{label}</div>
-      <div className="figure mt-0.5 text-[1.75rem] leading-tight">{value}</div>
-      {note && <div className="mt-0.5 text-[13px] text-dim">{note}</div>}
+    <div className="rounded-2xl border border-line bg-panel px-5 py-7">
+      <p className="text-lg font-semibold">{title}</p>
+      {children && <div className="mt-1 max-w-xl text-soft">{children}</div>}
     </div>
   );
 }
@@ -39,10 +30,10 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex border border-line">
+    <div role="group" aria-label={label} className="inline-flex rounded-full bg-panel p-1 ring-1 ring-line">
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 text-sm ${o.value === value ? "bg-raised text-ink shadow-[inset_0_-2px_0_var(--color-turf)]" : "text-dim hover:text-ink"}`}>
+          className={`rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${o.value === value ? "bg-blue text-[#050817]" : "text-soft hover:text-ink"}`}>
           {o.label}
         </button>
       ))}
@@ -51,16 +42,51 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 }
 
 const STATUS: Record<string, string> = {
-  Out: "text-miss", Doubtful: "text-miss", Questionable: "text-warn", "Day-To-Day": "text-warn", Probable: "text-soft", Available: "text-soft",
+  Out: "text-bad", Doubtful: "text-bad", Questionable: "text-warn", "Day-To-Day": "text-warn", Probable: "text-good", Available: "text-good",
 };
-export const Status = ({ status }: { status: string }) => <span className={`font-medium ${STATUS[status] ?? "text-soft"}`}>{status}</span>;
+export const statusColor = (s: string) => STATUS[s] ?? "text-soft";
+export const Status = ({ status }: { status: string }) => <span className={`font-semibold ${statusColor(status)}`}>{status}</span>;
 
-export function Outcome({ correct }: { correct: boolean }) {
-  return correct
-    ? <span className="whitespace-nowrap text-turf"><span aria-hidden>✓</span> Correct</span>
-    : <span className="whitespace-nowrap text-miss"><span aria-hidden>✕</span> Missed</span>;
+export function Outcome({ correct, children }: { correct: boolean; children?: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-semibold whitespace-nowrap ${correct ? "text-good" : "text-bad"}`}>
+      <span aria-hidden>{correct ? "✓" : "✕"}</span>{children ?? (correct ? "Correct" : "Missed")}
+    </span>
+  );
 }
 
+/** Results oldest to newest, so the most recent game is always on the right. */
+export function Form({ games, size = "md", wrap = false }: { games: boolean[]; size?: "sm" | "md"; wrap?: boolean }) {
+  if (!games.length) return <span className="text-sm text-dim">No games yet</span>;
+  return (
+    <span className={`inline-flex gap-0.5 sm:gap-1 ${wrap ? "flex-wrap" : ""}`} role="img" aria-label={`Last ${games.length} games, oldest first: ${games.map((w) => (w ? "win" : "loss")).join(", ")}`}>
+      {games.map((w, i) => (
+        <span key={i} aria-hidden className={`grid place-items-center rounded-[5px] font-bold text-white ${size === "sm" ? "h-[18px] w-[18px] text-[11px] sm:h-5 sm:w-5 sm:text-[12px]" : "h-[18px] w-[18px] text-[11px] sm:h-6 sm:w-6 sm:text-[13px]"} ${w ? "bg-win" : "bg-loss"}`}>{w ? "W" : "L"}</span>
+      ))}
+    </span>
+  );
+}
+
+export const LiveDot = () => <span aria-hidden className="live-dot inline-block h-2 w-2 rounded-full bg-live" />;
+
 export const Back = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link href={href} className="text-sm text-dim hover:text-ink"><span aria-hidden>‹ </span>{children}</Link>
+  <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-night/60 px-4 py-2 text-[15px] font-semibold text-ink ring-1 ring-white/15 hover:bg-raised"><span aria-hidden>‹</span>{children}</Link>
 );
+
+export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
+      <div className="text-[15px] text-soft">{label}</div>
+      <div className="score mt-2 text-4xl sm:text-5xl">{value}</div>
+      {note && <div className="mt-2 text-[15px] text-dim">{note}</div>}
+    </div>
+  );
+}
+
+export function PageTitle({ title, children, aside }: { title: string; children?: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+      <div className="max-w-2xl"><h1>{title}</h1>{children && <p className="mt-2 text-lg text-soft">{children}</p>}</div>{aside}
+    </div>
+  );
+}

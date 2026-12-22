@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { byPeriod, isCorrect, lastDays, periodStart, summarize } from "./scoring.ts";
 import { parseScoreboard } from "./live.ts";
+import { better, standing } from "./compare.ts";
 import { matchColors } from "./color.ts";
-import { day, etDate, ordinal, signed, split, time, wallClock } from "./format.ts";
+import { confidence, day, etDate, ordinal, signed, split, time, wallClock } from "./format.ts";
 
 const g = (date: string, homeProb: number, homeScore: number, awayScore: number) => ({ date, homeProb, homeScore, awayScore });
 
@@ -40,6 +41,16 @@ test("dates are Eastern", () => {
   assert.equal(day("2026-12-21"), "Mon, Dec 21");
   assert.equal(wallClock("2026-12-20T21:15"), "Dec 20, 9:15 PM ET");
   assert.deepEqual(split(0.815), { home: "82%", away: "18%" });
+  assert.deepEqual([0.52, 0.4, 0.68, 0.2, 0.5498].map(confidence), ["Toss-up", "Slight edge", "Likely winner", "Strong favorite", "Slight edge"]);
   assert.equal(signed(-3.25), "−3.3");
   assert.deepEqual([1, 2, 3, 11, 13, 21, 30].map(ordinal), ["1st", "2nd", "3rd", "11th", "13th", "21st", "30th"]);
+});
+test("comparison bars favour the better team", () => {
+  const r = { min: 100, max: 120 };
+  assert.equal(standing(120, r, { higherIsBetter: true }), 1);
+  assert.equal(standing(120, r, { higherIsBetter: false }), 0);
+  assert.equal(standing(null, r, { higherIsBetter: true }), 0);
+  assert.equal(better(110, 105, { higherIsBetter: true }), "a");
+  assert.equal(better(110, 105, { higherIsBetter: false }), "b");
+  assert.equal(better(110, 110, { higherIsBetter: true }), null);
 });

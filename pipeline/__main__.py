@@ -93,11 +93,11 @@ def update(args, now):
             live_error = str(e)[:200]
             log.warning("ESPN live feed unavailable, using the daily archive only: %s", live_error)
 
-    eng, f, ups = build(games, tb, pb, rep, live=live)
+    eng, f, ups = build(games, tb, pb, rep, live=live, keep_days=7)
     X = matrix(f, w)
     z = pd.Series(model.logit(X), index=f.game_id.astype(int))
     p = 1 / (1 + np.exp(-z))
-    b = documents.Builder(eng, games, sched, w, now, season)
+    b = documents.Builder(eng, games, sched, w, now, season, tb, sources.load_player_season(season))
     byid = {int(g.game_id): g for g in b.g.itertuples()}
 
     # 1. Record predictions for games that have not tipped off.
@@ -136,25 +136,34 @@ def update(args, now):
         if gid in ups:
             tipped = g.tip.to_pydatetime() <= now
             if tipped and gid not in recorded:
-                cards.append(b.game_card(g))             # missed it: say so, never back-fill
+                cards.append(b.game_card(g, ctx=ups[gid]))   # missed it: say so, never back-fill
             else:
                 prob = recorded[gid] if tipped else float(p[gid])
-                cards.append(b.game_card(g, prob, "recorded" if gid in recorded else "preview"))
+                cards.append(b.game_card(g, prob, "recorded" if gid in recorded else "preview", ups[gid]))
             if gid in fresh:
                 cards[-1].update(final=True, homeScore=fresh[gid][0], awayScore=fresh[gid][1])
         elif g.final and (last - g.date).days < 7:
             cards.append(b.game_card(g, recorded.get(gid, bt["current"].get(gid)),
-                                     "recorded" if gid in recorded else "simulated"))
-    for gid, (row, hc, ac) in ups.items():
+                                     "recorded" if gid in recorded else "simulated", eng.recent.get(gid)))
+    # Every listed game gets a page. A recorded game's page is frozen at tip-off; a finished game that
+    # was never recorded shows the backtest, and one still in progress shows no forecast at all.
+    recent = {k: v for k, v in eng.recent.items() if k in byid}
+    rx = X[f.game_id.isin(list(recent))]
+    explain |= dict(zip(f.game_id[rx.index].astype(int), model.explain(rx)))
+    bycard = {c["gameId"]: c for c in cards}
+    for gid, (row, hc, ac) in (ups | recent).items():
         g = byid[gid]
-        if g.tip.to_pydatetime() <= now:
-            continue                                      # keep the pre-game document as it was
+        tipped = g.tip.to_pydatetime() <= now
+        if gid not in bycard or (tipped and gid in recorded):
+            continue
+        blind = bycard[gid]["homeProb"] is None
         hn, an = b.static[g.home]["name"], b.static[g.away]["name"]
         docs[f"matchup:{gid}"] = {
-            "generatedAt": iso(now), "game": next(c for c in cards if c["gameId"] == gid),
-            "logit": round(float(z[gid]), 4), "factors": b.factors(row, hc, ac, explain[gid], float(z[gid]), hn, an),
+            "generatedAt": iso(g.tip if tipped else now), "game": bycard[gid],
+            "logit": None if blind else round(float(z[gid]), 4),
+            "factors": [] if blind else b.factors(row, hc, ac, explain[gid], float(z[gid]), hn, an),
             "home": b.side(g.home, row, "h", hc), "away": b.side(g.away, row, "a", ac),
-            "meetings": b.meetings(g.home, g.away),
+            "meetings": b.meetings(g.home, g.away, date=g.date),
             "history": [{"at": x["created_at"], "homeProb": float(x["home_prob"])} for x in rows if x["game_id"] == gid]}
     reports = [at for k, v in rep.items() if k[1] >= last for at, *_ in v[-1:]]
     docs |= {

@@ -8,6 +8,10 @@ const isoF = new Intl.DateTimeFormat("en-CA", { timeZone: ET, year: "numeric", m
 /** Calendar dates carry no time; noon UTC lands on the same day in Eastern time. */
 const asDate = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00Z` : s);
 
+export const dayParts = (s: string) => {
+  const d = asDate(s);
+  return { weekday: f({ weekday: "short" }).format(d), month: f({ month: "short" }).format(d), num: f({ day: "numeric" }).format(d) };
+};
 export const time = (iso: string) => `${timeF.format(new Date(iso))} ET`;
 export const day = (s: string) => dayF.format(asDate(s));
 export const longDay = (s: string) => longF.format(asDate(s));
@@ -18,6 +22,11 @@ export const pct = (x: number | null | undefined, digits = 0) => (x == null ? "�
 export const split = (homeProb: number) => {
   const home = Math.round(homeProb * 100);
   return { home: `${home}%`, away: `${100 - home}%` };
+};
+/** How sure a forecast is, in the same bands the backtest reports. */
+export const confidence = (p: number) => {
+  const fav = Math.round(100 * Math.max(p, 1 - p)) / 100; // judge the number people see
+  return fav >= 0.75 ? "Strong favorite" : fav >= 0.65 ? "Likely winner" : fav >= 0.55 ? "Slight edge" : "Toss-up";
 };
 export const signed = (x: number | null | undefined, digits = 1) =>
   x == null ? "–" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(digits)}`;

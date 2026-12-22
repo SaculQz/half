@@ -1,16 +1,11 @@
-/** Away on the left, home on the right. Only the favoured side is coloured, so a slate reads at a glance. */
-export function ProbBar({ homeProb, homeColor, awayColor, both = false, height = 10 }: {
-  homeProb: number; homeColor: string; awayColor: string; both?: boolean; height?: number;
-}) {
+/** Away on the left, home on the right, always in each team's own colour. The notch marks 50%. */
+export function ProbBar({ homeProb, homeColor, awayColor, height = 12 }: { homeProb: number; homeColor: string; awayColor: string; height?: number }) {
   const homeFav = homeProb >= 0.5;
-  const muted = "#343a34";
   return (
-    <div className="relative" aria-hidden>
-      <div className="flex w-full gap-[2px]" style={{ height }}>
-        <div className="split" style={{ width: `${(1 - homeProb) * 100}%`, background: both || !homeFav ? awayColor : muted }} />
-        <div className="split" style={{ width: `${homeProb * 100}%`, background: both || homeFav ? homeColor : muted }} />
-      </div>
-      <div className="absolute -top-1 -bottom-1 left-1/2 w-px bg-ink/70" />
+    <div className="relative flex w-full gap-[3px]" style={{ height }} aria-hidden>
+      <div className="grow -skew-x-[18deg] rounded-l-[4px]" style={{ width: `${(1 - homeProb) * 100}%`, background: awayColor, opacity: homeFav ? 0.5 : 1 }} />
+      <div className="grow -skew-x-[18deg] rounded-r-[4px]" style={{ width: `${homeProb * 100}%`, background: homeColor, opacity: homeFav ? 1 : 0.5 }} />
+      <span className="absolute -top-1 -bottom-1 left-1/2 w-[2px] -skew-x-[18deg] bg-white" />
     </div>
   );
 }

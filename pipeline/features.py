@@ -362,9 +362,14 @@ class Engine:
 
 
 def build(games: pd.DataFrame, team_box: pd.DataFrame, player_box: pd.DataFrame, reports: dict,
-          live=None, params: Params | None = None, now: dt.datetime | None = None, horizon_days: int = 3):
-    """Run the engine over history. Returns (engine, features, upcoming contexts)."""
+          live=None, params: Params | None = None, now: dt.datetime | None = None, horizon_days: int = 3,
+          keep_days: int = 0):
+    """Run the engine over history. Returns (engine, features, upcoming contexts).
+
+    `eng.recent` keeps the pre-game context of games finished in the last `keep_days` days, for display.
+    """
     eng = Engine(reports, params, live)
+    eng.recent = {}
     tb: dict = defaultdict(dict)
     for r in team_box.to_dict("records"):
         tb[r["game_id"]][r["team_id"]] = r
@@ -388,6 +393,8 @@ def build(games: pd.DataFrame, team_box: pd.DataFrame, player_box: pd.DataFrame,
                 ups[g.game_id] = (row, hc, ac)
             else:
                 pend.append((g, row, hc, ac))
+                if (last_final - date).days < keep_days:
+                    eng.recent[g.game_id] = (row, hc, ac)
         for g in day.itertuples(index=False):
             if not g.final:
                 eng.pending[g.home].append((date, True))

@@ -1,27 +1,31 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FormChart, HistoryChart } from "@/components/charts";
-import { ProbBar } from "@/components/prob-bar";
+import { HistoryChart, MarginChart, MatchRadar } from "@/components/charts";
+import { MatchHero } from "@/components/match-hero";
+import { SectionTabs } from "@/components/section-tabs";
+import { StatBars } from "@/components/stat-bars";
 import { TeamLogo } from "@/components/team-logo";
-import { Back, Empty, Section, Status } from "@/components/ui";
-import { matchColors } from "@/lib/color";
-import { getMatchup, getTeams } from "@/lib/data";
-import { day, ordinal, pct, signed, split, stamp, time, wallClock } from "@/lib/format";
-import type { Factor, Metric, Side, Team, Trait } from "@/lib/types";
+import { Empty, Form, Panel, Section, statusColor } from "@/components/ui";
+import { deepColor, matchColors } from "@/lib/color";
+import { getGames, getMatchup, getTeam, getTeams } from "@/lib/data";
+import { day, stamp, wallClock } from "@/lib/format";
+import type { Factor, MatchPlayer, Meeting, RosterPlayer, Side, Team } from "@/lib/types";
 
 export const revalidate = 300;
 export const generateStaticParams = () => []; // rendered on first visit, then cached
 
 type Props = { params: Promise<{ id: string }> };
+type Colors = ReturnType<typeof matchColors>;
 
 async function load(params: Props["params"]) {
   const { id } = await params;
   if (!/^\d{6,12}$/.test(id)) notFound();
-  const [doc, { teams, metrics }] = await Promise.all([getMatchup(id), getTeams()]);
+  const [doc, { teams, metrics }, { games }] = await Promise.all([getMatchup(id), getTeams(), getGames()]);
   if (!doc) notFound();
   const find = (t: number) => teams.find((x) => x.id === t)!;
-  return { doc, metrics, home: find(doc.game.home), away: find(doc.game.away), teams };
+  // A recorded game's page is frozen at tip-off; the games list carries the final score.
+  const game = { ...doc.game, ...games.find((g) => g.gameId === doc.game.gameId) };
+  return { doc, game, metrics, home: find(game.home), away: find(game.away), teams };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -30,179 +34,176 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function MatchupPage({ params }: Props) {
-  const { doc, metrics, home, away, teams } = await load(params);
-  const g = doc.game;
-  const p = g.homeProb!;
-  const odds = split(p);
+  const { doc, game: g, metrics, home, away, teams } = await load(params);
+  const [homeDoc, awayDoc] = await Promise.all([getTeam(home.slug), getTeam(away.slug)]);
   const c = matchColors(home, away);
   const abbr = Object.fromEntries(teams.map((t) => [t.id, t.abbr]));
-  const recorded = doc.history.at(-1);
   const named = (s: Side) => s.recent.map((x) => ({ ...x, oppAbbr: abbr[x.opp] }));
-  const peak = Math.max(...[...doc.home.recent, ...doc.away.recent].map((x) => Math.abs(x.net)), 10);
-  const domain = Math.ceil(peak / 20) * 20;
+  const peak = Math.max(...[...doc.home.recent, ...doc.away.recent].map((x) => Math.abs(x.pf - x.pa)), 10);
+  const domain = Math.ceil(peak / 10) * 10;
+  const hasPick = g.homeProb !== null && doc.factors.length > 0;
+  const fav = (g.homeProb ?? 0) >= 0.5 ? home : away;
+  const recorded = doc.history.at(-1);
+  const tabs = [hasPick && { id: "why", label: "Why this pick" }, { id: "stats", label: "Team stats" }, { id: "form", label: "Recent form" }, { id: "players", label: "Players and injuries" }, { id: "h2h", label: "Head-to-head" }].filter((x) => !!x);
 
   return (
-    <div className="space-y-12">
-      <div>
-        <Back href="/">All games</Back>
-        <h1 className="sr-only">{away.fullName} at {home.fullName}</h1>
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5">
-          <Headline team={away} record={g.awayRecord} prob={odds.away} favored={p < 0.5} />
-          <Headline team={home} record={g.homeRecord} prob={odds.home} favored={p >= 0.5} end />
-          <div className="col-span-2"><ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={16} both /></div>
-        </div>
-        <div className="mt-4 flex flex-wrap justify-between gap-x-8 gap-y-1 text-sm text-soft">
-          <p>{day(g.date)}, {time(g.tip)} at {g.venue}, {g.city}{g.neutral ? " (neutral site)" : ""}{g.tv ? `. TV: ${g.tv}` : ""}{g.note ? `. ${g.note}` : ""}</p>
-          <p className="text-dim">{recorded ? `Forecast recorded ${stamp(recorded.at)}${doc.history.length > 1 ? `, version ${doc.history.length}` : ""}` : "Preview. This forecast goes on record within 48 hours of tip-off."}</p>
-        </div>
-      </div>
-
-      <Section title={`Why the ${p >= 0.5 ? home.name : away.name} are favored`}
-        note="Each bar shows how many percentage points the forecast would move without that factor. Factors overlap, since good teams also tend to have good lineups, so the bars do not add up to the final number and a small one can point the unexpected way.">
-        <Factors factors={doc.factors} home={home} away={away} colors={c} />
-      </Section>
-
-      <Section title="Availability" note={<Report home={doc.home} away={doc.away} homeName={home.name} awayName={away.name} />}>
-        <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-          <Players side={doc.away} team={away} /><Players side={doc.home} team={home} />
-        </div>
-      </Section>
-
-      <Section title="Team comparison" note="Season averages with league rank. The better mark in each row is highlighted.">
-        <Compare metrics={metrics} home={home} away={away} />
-      </Section>
-
-      <Section title="Last 10 games" note="Net rating in each game: points scored minus points allowed per 100 possessions. Colored bars are wins, gray bars are losses. Newest on the right.">
-        <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-          {([[away, doc.away, c.away], [home, doc.home, c.home]] as const).map(([t, s, color]) => (
-            <div key={t.id} className="min-w-0">
-              <div className="mb-2 flex items-baseline justify-between"><h3 className="font-medium">{t.name}</h3>
-                <span className="num text-sm text-dim">{t.record.l5} last 5, {t.record.l10} last 10</span></div>
-              {s.recent.length ? <div className="border border-line bg-panel p-3"><FormChart games={named(s)} color={color} name={t.name} domain={domain} /></div> : <Empty title="No games played yet this season" />}
-            </div>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Strengths and weaknesses" note="Where each team ranks in the top 10 or bottom 10 of the league.">
-        <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-          <Traits side={doc.away} team={away} /><Traits side={doc.home} team={home} />
-        </div>
-      </Section>
-
-      <Section title="Recent meetings" note="Includes the playoffs.">
-        {doc.meetings.length ? (
-          <table className="num text-sm"><thead><tr className="border-b border-line text-left"><th className="py-2 pr-3">Date</th><th className="pr-3">Winner</th><th className="pr-3">Score</th><th>Site</th></tr></thead>
-            <tbody>{doc.meetings.map((m) => {
-              const w = m.homeScore > m.awayScore ? m.home : m.away;
-              return <tr key={m.gameId} className="border-b border-line"><td className="py-2 pr-3 text-soft">{day(m.date)}, {m.date.slice(0, 4)}{m.playoffs && " (playoffs)"}</td>
-                <td className="pr-3 font-medium">{w === home.id ? home.name : away.name}</td><td className="pr-3">{Math.max(m.homeScore, m.awayScore)}–{Math.min(m.homeScore, m.awayScore)}</td><td className="text-soft">{m.home === home.id ? home.city : away.city}</td></tr>;
-            })}</tbody></table>
-        ) : <Empty title="These teams have not met in the data" />}
-      </Section>
-
-      {doc.history.length > 1 && (
-        <Section title="How the forecast has moved" note="Every version is kept. The last one before tip-off is the one that gets graded.">
-          <HistoryChart points={doc.history} name={home.name} />
-        </Section>
-      )}
-    </div>
-  );
-}
-
-function Headline({ team, record, prob, favored, end }: { team: Team; record: string; prob: string; favored: boolean; end?: boolean }) {
-  return (
-    <div className={`flex flex-col gap-3 sm:items-center sm:gap-5 ${end ? "items-end text-right sm:flex-row-reverse" : "sm:flex-row"}`}>
-      <TeamLogo team={team} size={76} />
-      <div className="min-w-0 flex-1">
-        <Link href={`/teams/${team.slug}`} className="text-lg leading-tight font-medium hover:underline sm:text-xl">{team.fullName}</Link>
-        <div className="num text-sm text-dim">{record}, {ordinal(team.record.seed)} in the {team.conference}</div>
-      </div>
-      <div className={`figure text-5xl leading-none sm:text-6xl ${favored ? "text-ink" : "text-dim"}`}>{prob}</div>
-    </div>
-  );
-}
-
-function Factors({ factors, home, away, colors }: { factors: Factor[]; home: Team; away: Team; colors: { home: string; away: string } }) {
-  const max = Math.max(...factors.map((f) => Math.abs(f.points)), 1);
-  return (
-    <div>
-      <div className="hidden justify-end pr-4 pb-1 text-[13px] text-dim md:flex"><div className="flex w-[22rem] justify-between"><span>Helps {away.name}</span><span>Helps {home.name}</span></div></div>
-      <ul className="-mx-4 divide-y divide-line border-y border-line bg-panel sm:mx-0 sm:border-x">
-        {factors.map((f) => {
-          const toHome = f.points > 0;
-          const none = Math.abs(f.points) < 0.05;
-          const w = `${(Math.abs(f.points) / max) * 50}%`;
-          return (
-            <li key={f.name} className="grid gap-x-8 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,1fr)_22rem] md:items-center">
-              <div><h3 className="font-medium">{f.name}</h3><p className="text-sm text-soft">{f.detail}</p></div>
-              <div className="flex items-center gap-3 md:order-last">
-                <div className="relative h-3 flex-1" aria-hidden>
-                  <div className="absolute inset-y-0 left-1/2 w-px bg-rule" />
-                  {!none && <div className="absolute inset-y-0" style={toHome ? { left: "50%", width: w, background: colors.home } : { right: "50%", width: w, background: colors.away }} />}
-                </div>
-                <div className="num w-24 text-right text-sm">{none ? <span className="text-dim">No effect</span> : <><span className="font-medium">{Math.abs(f.points).toFixed(1)}</span> <span className="text-dim">to {toHome ? home.abbr : away.abbr}</span></>}</div>
+    <div className="space-y-6">
+      <MatchHero game={g} home={home} away={away} now={new Date().toISOString()} />
+      <SectionTabs items={tabs} />
+      <div className="space-y-14 pt-4">
+        {hasPick && (
+          <Section id="why" title={`Why the ${fav.name}${Math.max(g.homeProb!, 1 - g.homeProb!) < 0.55 ? ", just barely" : ""}`} note="Each bar is how many percentage points the pick would move without that factor.">
+            <Factors factors={doc.factors} home={home} away={away} colors={c} />
+          </Section>
+        )}
+        <Section id="stats" title="Team stats head to head">
+          <div className="space-y-4">
+            <StatBars home={home} away={away} teams={teams} metrics={metrics} colors={c} />
+            <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+              <Panel className="p-4 sm:p-6"><h3 className="text-lg [font-stretch:112%]">Team shape</h3><p className="text-[15px] text-dim">League rank in six areas. The outer edge is first in the NBA.</p>
+                <MatchRadar home={home} away={away} colors={c} />
+                <div className="flex justify-center gap-6 text-[15px] font-semibold">{[[away, c.away], [home, c.home]].map(([t, col]) => <span key={(t as Team).id} className="flex items-center gap-2"><i className="h-3 w-3 rounded-full" style={{ background: col as string }} />{(t as Team).name}</span>)}</div></Panel>
+              <div className="grid content-start gap-4">
+                <Venue home={home} away={away} colors={c} />
+                <Edges side={doc.away} team={away} /><Edges side={doc.home} team={home} />
               </div>
-            </li>
+            </div>
+          </div>
+        </Section>
+        <Section id="form" title="Recent form" note="Winning and losing margin in each of the last 10 games. The newest is on the right.">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {([[away, doc.away, c.away], [home, doc.home, c.home]] as const).map(([t, s, color]) => (
+              <Panel key={t.id} className="min-w-0 p-4 sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center gap-3"><TeamLogo team={t} size={40} /><h3 className="flex-1 text-xl [font-stretch:112%]">{t.name}</h3><Form games={s.recent.slice(-5).map((x) => x.won)} /></div>
+                {s.recent.length ? <MarginChart games={named(s)} color={color} name={t.name} domain={domain} /> : <Empty title="No games played yet this season" />}
+              </Panel>
+            ))}
+          </div>
+        </Section>
+        <Section id="players" title="Key players and injuries" note={<ReportNote home={doc.home} away={doc.away} homeName={home.name} awayName={away.name} />}>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Roster side={doc.away} team={away} roster={awayDoc?.roster ?? []} /><Roster side={doc.home} team={home} roster={homeDoc?.roster ?? []} />
+          </div>
+        </Section>
+        <Section id="h2h" title="Head-to-head"><HeadToHead meetings={doc.meetings.slice(0, 5)} home={home} away={away} colors={c} /></Section>
+        {doc.history.length > 1 && (
+          <Section title="How the pick has moved" note={`${home.name} win probability. Every version is kept, and the last one before tip-off is graded.`}><Panel className="p-4 sm:p-6"><HistoryChart points={doc.history} name={home.name} color={c.home} /></Panel></Section>
+        )}
+        {recorded && <p className="text-[14px] text-dim">Pick recorded {stamp(recorded.at)}, version {doc.history.length}.</p>}
+      </div>
+    </div>
+  );
+}
+
+function Factors({ factors, home, away, colors }: { factors: Factor[]; home: Team; away: Team; colors: Colors }) {
+  const max = Math.max(...factors.map((f) => Math.abs(f.points)), 1);
+  const top = factors.slice(0, 3);
+  const rest = factors.slice(3);
+  const team = (f: Factor) => (f.points > 0 ? home : away);
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-3">
+        {top.map((f) => { const t = team(f); return (
+          <div key={f.name} className="relative overflow-hidden rounded-2xl p-5" style={{ background: `linear-gradient(150deg, ${t === home ? colors.homeDeep : colors.awayDeep}, var(--color-panel) 85%)` }}>
+            <TeamLogo team={t} size={120} className="absolute -top-5 -right-7 opacity-30" ghost />
+            <div className="score text-5xl">+{Math.abs(f.points).toFixed(0)}</div>
+            <div className="mt-2 text-lg font-bold">{f.name}</div><div className="text-[15px] font-semibold text-white/85">Helps the {t.name}</div>
+            <p className="mt-2 text-[15px] leading-snug text-soft">{f.detail}</p>
+          </div>); })}
+      </div>
+      <Panel className="px-4 py-2 sm:px-6">
+        <div className="flex justify-between py-2 text-[15px] font-semibold"><span className="flex items-center gap-2"><TeamLogo team={away} size={24} />Helps {away.name}</span><span className="flex items-center gap-2">Helps {home.name}<TeamLogo team={home} size={24} /></span></div>
+        {rest.map((f) => {
+          const none = Math.abs(f.points) < 0.05, toHome = f.points > 0, w = `${(Math.abs(f.points) / max) * 50}%`;
+          return (
+            <details key={f.name} className="group border-t border-line">
+              <summary className="list-none py-3 [&::-webkit-details-marker]:hidden">
+                <div className="flex items-baseline justify-between gap-3"><span className="font-semibold">{f.name} <span aria-hidden className="inline-block text-dim transition-transform group-open:rotate-90">›</span></span>
+                  <span className="num font-bold">{none ? <span className="font-normal text-dim">No effect</span> : <>+{Math.abs(f.points).toFixed(1)} <span className="font-normal text-soft">{team(f).abbr}</span></>}</span></div>
+                <div className="relative mt-2 h-3 rounded-full bg-raised" aria-hidden><i className="absolute -inset-y-0.5 left-1/2 w-0.5 bg-rule" />
+                  {!none && <i className="absolute inset-y-0 rounded-full" style={toHome ? { left: "50%", width: w, background: colors.home } : { right: "50%", width: w, background: colors.away }} />}</div>
+              </summary>
+              <p className="pb-4 text-[15px] text-soft">{f.detail}</p>
+            </details>
           );
         })}
-      </ul>
+      </Panel>
+      <p className="text-[14px] text-dim">Factors overlap, since good teams also tend to have good lineups. They do not add up to the final number, and a small one can point the unexpected way.</p>
     </div>
   );
 }
 
-function Report({ home, away, homeName, awayName }: { home: Side; away: Side; homeName: string; awayName: string }) {
-  const live = [...home.players, ...away.players].some((p) => p.source === "espn");
-  if (live) return <>Current ESPN injury list. Impact is estimated points per 36 minutes above an average player, from box scores only, so it undersells defenders.</>;
-  const say = (s: Side, n: string) => s.reportAt ? `${n}: report of ${wallClock(s.reportAt)}${s.reportCarried ? ", for their previous game" : ""}.` : `${n}: no recent report.`;
-  return <>{say(away, awayName)} {say(home, homeName)} Impact is estimated points per 36 minutes above an average player, from box scores only, so it undersells defenders.</>;
+const rate = (record: string) => { const [w, l] = record.split("-").map(Number); return w + l ? w / (w + l) : 0; };
+function Venue({ home, away, colors }: { home: Team; away: Team; colors: Colors }) {
+  const row = (t: Team, record: string, where: string, color: string) => (
+    <div className="flex items-center gap-4"><TeamLogo team={t} size={44} /><div className="min-w-0 flex-1"><div className="flex items-baseline justify-between"><span className="text-[15px] text-soft">{t.name} {where}</span><span className="score text-2xl">{record}</span></div>
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full" style={{ width: `${rate(record) * 100}%`, background: color }} /></div></div></div>
+  );
+  return <Panel className="space-y-5 p-4 sm:p-6"><h3 className="text-lg [font-stretch:112%]">Home and away records</h3>{row(away, away.record.away, "on the road", colors.away)}{row(home, home.record.home, "at home", colors.home)}</Panel>;
 }
 
-function Players({ side, team }: { side: Side; team: Team }) {
-  const rows = side.players.filter((p) => p.status || p.projectedStarter || p.minutes >= 15);
+function Edges({ side, team }: { side: Side; team: Team }) {
+  const chips = (xs: Side["strengths"], good: boolean) => xs.slice(0, 3).map((x) => (
+    <li key={x.metric} className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-[15px] ${good ? "bg-win/25" : "bg-loss/25"}`}><span aria-hidden className={`font-bold ${good ? "text-good" : "text-bad"}`}>{good ? "▲" : "▼"}</span>{x.label} <span className="num font-bold">#{x.rank}</span></li>));
   return (
-    <div className="min-w-0">
-      <div className="mb-1 flex items-baseline justify-between"><h3 className="font-medium">{team.name}</h3>
-        <span className="text-sm text-dim">{side.b2b ? "Second night of a back-to-back" : `${side.restDays}${side.restDays >= 5 ? "+" : ""} ${side.restDays === 1 ? "day" : "days"} of rest`}</span></div>
-      <table className="num text-sm">
-        <thead><tr className="border-b border-line text-left"><th className="py-1.5">Player</th><th className="px-2 text-right">Min</th><th className="px-2 text-right">Impact</th><th className="pl-2 text-right">Plays</th></tr></thead>
-        <tbody>{rows.map((p) => (
-          <tr key={p.id} className="border-b border-line align-top">
-            <td className="py-2 pr-2"><span className={p.playProb < 0.3 ? "text-dim line-through decoration-rule" : "font-medium"}>{p.name}</span>{p.projectedStarter && <span className="text-dim"> (starter)</span>}
-              {p.status && <div className="text-[13px] leading-snug"><Status status={p.status} />{p.reason && <span className="text-dim">, {p.reason.replace(/^Injury\/Illness - /, "").replaceAll("; ", ", ").toLowerCase().replace("g league", "G League")}</span>}</div>}</td>
-            <td className="px-2 py-2 text-right text-soft">{p.minutes.toFixed(0)}</td><td className="px-2 py-2 text-right">{signed(p.impact)}</td><td className="py-2 pl-2 text-right text-soft">{pct(p.playProb)}</td>
-          </tr>))}</tbody>
-      </table>
-    </div>
+    <Panel className="p-4 sm:p-5"><h3 className="mb-3 flex items-center gap-2"><TeamLogo team={team} size={26} />{team.name}: best and worst</h3>
+      <ul className="flex flex-wrap gap-2">{chips(side.strengths, true)}{chips(side.weaknesses, false)}</ul>
+      {!side.strengths.length && !side.weaknesses.length && <p className="text-soft">Middle of the league in every area.</p>}</Panel>
   );
 }
 
-function Compare({ metrics, home, away }: { metrics: Metric[]; home: Team; away: Team }) {
-  const cell = (t: Team, m: Metric, better: boolean) => (
-    <td className="py-2 text-right"><span className={better ? "font-semibold text-ink" : "text-soft"}>{t.values[m.key]?.toFixed(m.decimals) ?? "–"}{m.unit}</span>
-      <span className="ml-2 inline-block w-9 text-[13px] text-dim">{t.ranks[m.key] ? ordinal(t.ranks[m.key]) : ""}</span></td>
-  );
-  const extra: Metric[] = [{ key: "netL5", label: "Net rating, last 5", higherIsBetter: true, decimals: 1, unit: "" }, { key: "sos", label: "Average opponent strength", higherIsBetter: null, decimals: 1, unit: "" }];
+function ReportNote({ home, away, homeName, awayName }: { home: Side; away: Side; homeName: string; awayName: string }) {
+  if ([...home.players, ...away.players].some((p) => p.source === "espn")) return <>From ESPN&rsquo;s current injury list.</>;
+  const say = (s: Side, n: string) => (s.reportAt ? `${n} report from ${wallClock(s.reportAt)}${s.reportCarried ? " (previous game)" : ""}.` : `No recent ${n} report.`);
+  return <>{say(away, awayName)} {say(home, homeName)}</>;
+}
+
+function Roster({ side, team, roster }: { side: Side; team: Team; roster: RosterPlayer[] }) {
+  const extra = new Map(roster.map((p) => [p.id, p]));
+  const all = side.players.map((p): MatchPlayer => ({ ...extra.get(p.id), ...p, pts: p.pts ?? extra.get(p.id)?.pts, reb: p.reb ?? extra.get(p.id)?.reb, ast: p.ast ?? extra.get(p.id)?.ast, jersey: p.jersey ?? extra.get(p.id)?.jersey }));
+  const hurt = all.filter((p) => p.status && p.playProb < 0.8);
+  const stars = all.filter((p) => p.playProb >= 0.3).sort((a, b) => (b.pts ?? b.minutes / 3) - (a.pts ?? a.minutes / 3)).slice(0, 5);
+  const best = Math.max(...stars.map((p) => p.pts ?? 0), 1);
+  const color = deepColor(team);
+  const badge = (p: MatchPlayer) => <span aria-hidden className="score grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl text-white" style={{ background: color }}>{p.jersey ?? p.name[0]}</span>;
   return (
-    <table className="num text-sm">
-      <thead><tr className="border-b border-line"><th className="py-2 text-left">Measure</th><th className="text-right">{away.name}</th><th className="text-right">{home.name}</th></tr></thead>
-      <tbody>{[...metrics, ...extra].map((m) => {
-        const [a, h] = [away.values[m.key], home.values[m.key]];
-        const homeBetter = m.higherIsBetter !== null && a != null && h != null && a !== h ? (m.higherIsBetter ? h > a : h < a) : null;
-        return <tr key={m.key} className="border-b border-line"><td className="py-2 pr-2 text-soft">{m.label}</td>{cell(away, m, homeBetter === false)}{cell(home, m, homeBetter === true)}</tr>;
-      })}
-        <tr className="border-b border-line"><td className="py-2 text-soft">Home / road record</td><td className="py-2 pr-11 text-right">{away.record.away} road</td><td className="py-2 pr-11 text-right">{home.record.home} home</td></tr></tbody>
-    </table>
+    <Panel className="overflow-hidden">
+      <div className="flex items-center gap-3 px-4 py-3 sm:px-6" style={{ background: `linear-gradient(100deg, ${color}, transparent)` }}><TeamLogo team={team} size={44} /><h3 className="flex-1 text-xl [font-stretch:112%]">{team.name}</h3>
+        <span className="text-right text-[14px] text-white/85">{side.b2b ? "Played last night" : `${side.restDays}${side.restDays >= 5 ? "+" : ""} ${side.restDays === 1 ? "day" : "days"} rest`}</span></div>
+      <ul className="px-4 sm:px-6">{stars.map((p) => (
+        <li key={p.id} className="flex items-center gap-3 border-b border-line py-3">{badge(p)}
+          <div className="min-w-0 flex-1"><div className="truncate font-bold"><span className="sm:hidden">{p.name.replace(/^(\S)\S* /, "$1. ")}</span><span className="hidden sm:inline">{p.name}{p.projectedStarter && <span className="font-normal text-dim"> starter</span>}</span></div>
+            <div className="mt-1.5 h-2 rounded-full bg-raised" aria-hidden><div className="h-full rounded-full bg-linear-to-r from-blue to-violet" style={{ width: `${((p.pts ?? 0) / best) * 100}%` }} /></div></div>
+          {p.pts != null ? <dl className="num flex gap-3 text-center">{([["PTS", p.pts], ["REB", p.reb], ["AST", p.ast]] as const).map(([k, v]) => <div key={k} className="w-9"><dd className="text-lg leading-tight font-extrabold">{v?.toFixed(1)}</dd><dt className="text-[12px] text-dim">{k}</dt></div>)}</dl>
+            : <span className="num text-soft">{p.minutes.toFixed(0)} min</span>}
+        </li>))}</ul>
+      <div className="px-4 py-4 sm:px-6"><h4 className="mb-2 font-bold">Injuries</h4>
+        {hurt.length ? <ul className="space-y-2">{hurt.map((p) => (
+          <li key={p.id} className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0"><span className="font-semibold">{p.name}</span>{p.reason && <span className="text-dim">, {p.reason.replace(/^Injury\/Illness - /, "").replaceAll("; ", ", ").toLowerCase().replace("g league", "G League")}</span>}</span>
+            <span className={`shrink-0 font-bold ${statusColor(p.status!)}`}>{p.status === "Day-To-Day" ? "Day to day" : p.status}</span></li>))}</ul> : <p className="text-soft">Nobody in the rotation is listed.</p>}
+      </div>
+    </Panel>
   );
 }
 
-function Traits({ side, team }: { side: Side; team: Team }) {
-  const list = (xs: Trait[], none: string) => xs.length ? (
-    <ul className="mt-1 text-sm">{xs.map((x) => <li key={x.metric} className="flex justify-between border-b border-line py-1.5"><span>{x.label}</span><span className="num text-dim">{ordinal(x.rank)} ({x.value.toFixed(1)}{x.unit})</span></li>)}</ul>
-  ) : <p className="mt-1 text-sm text-dim">{none}</p>;
+function HeadToHead({ meetings, home, away, colors }: { meetings: Meeting[]; home: Team; away: Team; colors: Colors }) {
+  if (!meetings.length) return <Empty title="These teams have not met in the data" />;
+  const winner = (m: Meeting) => ((m.homeScore > m.awayScore ? m.home : m.away) === home.id ? home : away);
+  const hw = meetings.filter((m) => winner(m) === home).length, aw = meetings.length - hw;
+  const score = (m: Meeting, t: Team) => (m.home === t.id ? m.homeScore : m.awayScore);
   return (
-    <div><h3 className="font-medium">{team.name}</h3>
-      <div className="mt-2 grid gap-x-6 gap-y-4 sm:grid-cols-2"><div><h4 className="text-sm text-turf">Strengths</h4>{list(side.strengths, "Nothing in the top 10.")}</div>
-        <div><h4 className="text-sm text-miss">Weaknesses</h4>{list(side.weaknesses, "Nothing in the bottom 10.")}</div></div></div>
+    <Panel className="overflow-hidden">
+      <div className="flex items-center gap-3 p-4 sm:gap-6 sm:p-6"><TeamLogo team={away} size={64} className="max-sm:!h-11 max-sm:!w-11" /><span className="score text-5xl sm:text-6xl">{aw}</span>
+        <div className="flex-1"><div className="flex h-4 gap-1" aria-hidden>{Array.from({ length: meetings.length }, (_, i) => <i key={i} className="flex-1 -skew-x-[18deg] rounded-[3px]" style={{ background: i < aw ? colors.away : colors.home }} />)}</div>
+          <p className="mt-2 text-center text-[15px] text-soft">{hw === aw ? "Even" : `${hw > aw ? home.name : away.name} lead`} over the last {meetings.length}</p></div>
+        <span className="score text-5xl sm:text-6xl">{hw}</span><TeamLogo team={home} size={64} className="max-sm:!h-11 max-sm:!w-11" /></div>
+      <ol className="border-t border-line">{meetings.map((m) => { const w = winner(m); return (
+        <li key={m.gameId} className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-line px-4 py-3 last:border-0 sm:px-6" style={{ background: `linear-gradient(${w === home ? 270 : 90}deg, color-mix(in oklab, ${w === home ? colors.homeDeep : colors.awayDeep} 70%, transparent), transparent 45%)` }}>
+          <div className={`flex items-center gap-3 ${w === away ? "font-extrabold" : "text-soft"}`}><TeamLogo team={away} size={34} /><span className="hidden sm:inline">{away.name}</span>{w === away && <span className="text-[14px] font-bold text-good">Won</span>}</div>
+          <div className="text-center"><div className="score text-2xl"><span className={w === away ? "" : "text-soft/70"}>{score(m, away)}</span> <span className="text-dim">–</span> <span className={w === home ? "" : "text-soft/70"}>{score(m, home)}</span></div>
+            <div className="num mt-1 text-[13px] text-soft">{day(m.date)}, {m.date.slice(0, 4)}{m.playoffs ? ", playoffs" : ""}</div></div>
+          <div className={`flex items-center justify-end gap-3 ${w === home ? "font-extrabold" : "text-soft"}`}>{w === home && <span className="text-[14px] font-bold text-good">Won</span>}<span className="hidden sm:inline">{home.name}</span><TeamLogo team={home} size={34} /></div>
+        </li>); })}</ol>
+    </Panel>
   );
 }
