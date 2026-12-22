@@ -5,35 +5,11 @@ import { progress } from "@/lib/play/progress";
 import { etDay, INFO, parseRound } from "@/lib/play/rounds";
 import { MODES, type Mode } from "@/lib/play/types";
 import { ProOnly, ProTag, useMe } from "../me";
-import { Section, Segmented } from "../ui";
+import { AccountForm } from "../account/sign-in";
+import { Section } from "../ui";
 import { BadgeArt, GameArt } from "./art";
 import { Level } from "./hub";
 import { call, useResults } from "./store";
-
-const field = "mt-1 block w-full rounded-xl border border-line bg-night px-4 py-3 text-[16px] text-ink";
-function AccountForm() {
-  const { refresh } = useMe();
-  const [kind, setKind] = useState<"signup" | "signin">("signup");
-  const [f, setF] = useState({ name: "", email: "", password: "", age: false });
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [sent, setSent] = useState(false);
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(null);
-    try { const r = await call<{ confirm?: boolean }>("/api/auth", { action: kind, ...f }); if (r.confirm) setSent(true); else await refresh(); } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
-  };
-  if (sent) return <div className="rounded-3xl border border-line bg-panel p-6"><p className="text-xl font-extrabold">Check your email</p><p className="mt-1 text-soft">Open the link we sent to {f.email}, then come back and sign in.</p><button type="button" className="link mt-3" onClick={() => { setSent(false); setKind("signin"); }}>Sign in</button></div>;
-  return (
-    <form onSubmit={go} className="max-w-lg space-y-4 rounded-3xl border border-line bg-panel p-5 sm:p-6">
-      <Segmented label="Account" value={kind} onChange={(k) => { setKind(k); setError(null); }} options={[{ value: "signup", label: "New account" }, { value: "signin", label: "Sign in" }]} />
-      {kind === "signup" && <label className="block text-[15px] text-soft">Player name, shown on leaderboards<input required minLength={3} maxLength={16} pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores" autoComplete="username" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={field} /></label>}
-      <label className="block text-[15px] text-soft">Email<input required type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className={field} /></label>
-      <label className="block text-[15px] text-soft">Password{kind === "signup" && ", 8 characters or more"}<input required type="password" minLength={kind === "signup" ? 8 : 1} autoComplete={kind === "signup" ? "new-password" : "current-password"} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} className={field} /></label>
-      {kind === "signup" && <label className="flex items-center gap-3 text-[16px]"><input type="checkbox" required checked={f.age} onChange={(e) => setF({ ...f, age: e.target.checked })} className="h-5 w-5 accent-[#4b8bff]" />I am 13 or older</label>}
-      {error && <p role="alert" className="font-semibold text-bad">{error}</p>}
-      <button disabled={busy} className="rounded-full bg-gradient-to-r from-blue to-violet px-7 py-3 text-lg font-extrabold text-[#050817] disabled:opacity-60">{busy ? "One moment…" : kind === "signup" ? "Make account" : "Sign in"}</button>
-      {kind === "signup" && <p className="text-[14px] text-dim">Your email is only used to sign in. Results already on this device stay here and cannot be added to an account, because scores have to be checked as they happen.</p>}
-    </form>
-  );
-}
 
 interface Friend { name: string; state: "friend" | "sent" | "asked" }
 function Friends({ code }: { code: string }) {

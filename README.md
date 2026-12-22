@@ -1,13 +1,16 @@
 # Halfcourt
 
-NBA win probabilities from a real statistical model, plus player scouting, a season and playoff simulator, and six daily games. Everything runs on real NBA records.
+NBA win probabilities from a real statistical model, plus a trade lab, player scouting, a season and playoff simulator, and six daily games. Everything runs on real NBA records.
 
 | Section | Address | What it does |
 |---|---|---|
 | Matchups | `/` | Win probabilities, explained, with every forecast kept on record |
 | Hidden Gems | `/gems` | Finds players whose numbers have outrun their reputation |
+| Trade Lab | `/trade` | Builds trades between two to four teams, checks them against the salary cap and grades each side |
 | Simulator | `/simulator` | Season, title odds, playoff bracket, matchups across eras, lineups, injuries |
 | NBA Games | `/play` | Six daily challenges, practice, leaderboards, badges |
+| Account | `/account` | Favorites with a dashboard, saved items, membership, settings |
+| Free and Pro | `/pricing` | What each plan includes |
 
 - **Website**: Next.js, TypeScript, Tailwind CSS, Recharts
 - **Model and data jobs**: Python, logistic regression + XGBoost
@@ -64,10 +67,14 @@ From then on GitHub updates the data hourly from morning to night (Eastern) and 
 The games work without this. Progress is then kept on each visitor's own device, and there are no leaderboards.
 
 1. Create a free project at supabase.com.
-2. Open **SQL Editor**. Paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_play.sql`.
+2. Open **SQL Editor**. Paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_play.sql` and `0003_members.sql`, in that order.
 3. In **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's free mail service sends only a few messages an hour, so leave it on only if you connect your own mail service.
 4. In **Project Settings > API Keys**, copy the project URL, the publishable key and the secret key.
 5. In Vercel, **Settings > Environment Variables**, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`, mark the last one **Sensitive**, then redeploy.
+
+6. In Supabase, **Authentication > URL Configuration**, set the Site URL to your site's address and add `https://YOUR-SITE/api/auth/callback` to the redirect list. Password resets and Google sign-in need this.
+
+**Google sign-in (optional, free).** In Google Cloud Console create an OAuth client of type "Web application" with `https://YOUR-PROJECT.supabase.co/auth/v1/callback` as its redirect address. Paste its ID and secret into Supabase under **Authentication > Sign In / Providers > Google**. The button appears on the site by itself within ten minutes.
 
 Type the secret key into Vercel only. Never put it in a file or in chat.
 
@@ -80,7 +87,17 @@ To try accounts on your own computer without a project, run `node supabase/tests
 | Variable | Effect |
 |---|---|
 | `PRO_OPEN=false` | Enforces the Free and Pro split. Until you set it, Pro features are open to everyone |
+| `PRICE_MONTHLY`, `PRICE_YEARLY` | Prices in cents. Default 999 and 7999 |
+| `BILLING_TEST=true` | Pretend payments, for a copy of the site on your computer or a Vercel preview. Ignored on the live site |
 | `SITE_DATA=supabase` | Also serves forecasts and pages from the database instead of the files in this repository. Needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as GitHub Actions secrets and one successful update first |
+
+### Membership
+
+- **Who has Pro** is decided by the database function `plan_of` and checked by the server on every request. The browser is never asked.
+- **Limits** are rows in the `plan_limits` table: null is unlimited, 0 is not included. If you change one, change the same number in `src/lib/plans.ts`, which the pricing page and signed-out visitors use.
+- **Payments** go through one file, `src/lib/billing.ts`. Only a test provider exists: no card, no money, and it refuses to run on the live site. A real provider would be added there and would report to `/api/billing/webhook` with signed messages.
+- **To try it**: start `MOCK_SQL=1 node supabase/tests/mock-supabase.mjs`, then the site with the settings at the top of that file plus `PRO_OPEN=false` and `BILLING_TEST=true`. Make an account and use the buttons on `/account/membership`.
+- **What it cannot do**: this repository is public, so the data files in it can be read on GitHub by anyone. Make the repository private before charging for access to them. Simulations that run in a visitor's own browser can also be altered by someone who rewrites the page; the ones reserved for Pro run on the server.
 
 No payment system is connected. To give someone Pro by hand, run `update profiles set plan = 'pro' where username = 'Name';` in the SQL editor.
 
@@ -102,6 +119,9 @@ Checked December 2026. Confirm on each provider's pricing page.
 | Official injury reports since December 2018 | SportsDataverse archive of the NBA's reports | Daily | Same. Used for training and backtests |
 | Current injuries, time changes, live scores | ESPN public JSON | Each update; live scores every minute | Undocumented, no guarantee. If it fails, forecasts fall back to the official archive and live scores show a notice |
 
+| Rosters, this season's salaries | ESPN public JSON, corrected by `pipeline/salaries.json` (figures ESPN published on December 15, 2026) | Each update | The feed still carries some of last summer's deals. A player signed after December 15 has no salary until the file is updated |
+| Cap figures, matching rules, hard caps, exceptions | `pipeline/caprules.json`, with sources and dates | By hand, each July and before the deadline | Hard caps as of July 10, trade exceptions as of December 15 |
+
 Considered and not used:
 
 - **BALLDONTLIE**: the free tier has only teams, players and games at 5 requests a minute. Injuries start at $9.99 a month and everything else at $39.99. It is the most sensible paid upgrade if ESPN's feed ever breaks.
@@ -114,6 +134,13 @@ Considered and not used:
 - **Season simulator**, checked on 21 seasons stopped at this point of the year: final wins fell inside its 80% range 79% of the time, with an average miss of 4.3 wins.
 - **Player absences**, checked on 14,429 games: teams lost 1.13 points for each point predicted, so results are scaled by that.
 - **Question bank**: 1,761 trivia questions, 2,859 players and 196 starting lineups, all built from official records from 1996-97 on. The build compares two sources (99.3% of 14,569 player seasons identical; official totals win where they differ) and refuses to publish if any check fails.
+
+## Trade Lab
+
+- **Rules.** Salary matching, both aprons, adding salaries together, hard caps, recently signed players, the deadline and roster size. The answer is always one of three: breaks a rule, passes the checks we can run, or cannot be confirmed. It never says a trade is legal, because dead money, unused exceptions and private contract terms are not in the data.
+- **Grades.** 50% this season, 30% two seasons on, 20% contract value. `pipeline/tradecheck.py` replays 430 team changes in real mid-season trades since 2004-05: results moved 0.63 (give or take 0.26) points per point predicted, so projections are scaled by that. About 2.3 points of real change per team was not predicted at all.
+- **Aging** is the average change in impact between seasons at each age since 1996-97, among players with 500 minutes in both.
+- **Not included**: draft picks, because no free verified source for pick ownership was found.
 
 ## How the model works
 

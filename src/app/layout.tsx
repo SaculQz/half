@@ -4,11 +4,12 @@ import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import "./globals.css";
 import { MeProvider } from "@/components/me";
+import { AccountLink } from "@/components/account/nav";
 import { TabBar, TopNav } from "@/components/nav";
 
 export const metadata: Metadata = {
-  title: { default: "Halfcourt: NBA forecasts, scouting, simulator and games", template: "%s | Halfcourt" },
-  description: "NBA win probabilities, hidden gem scouting, a season and playoff simulator, and daily NBA games, all built on real statistics.",
+  title: { default: "Halfcourt: NBA forecasts, trades, scouting, simulator and games", template: "%s | Halfcourt" },
+  description: "NBA win probabilities, a trade lab, hidden gem scouting, a season and playoff simulator, and daily NBA games, all built on real statistics.",
 };
 export const viewport: Viewport = { themeColor: "#080a19", viewportFit: "cover" };
 
@@ -26,12 +27,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               Halfcourt
             </Link>
             <TopNav />
+            <AccountLink />
           </div>
         </header>
         <main id="main" className="mx-auto max-w-6xl px-4 pt-5 pb-14 sm:px-6 md:pt-7">{children}</main>
         <footer className="border-t border-line pb-20 lg:pb-0">
           <div className="mx-auto max-w-6xl px-4 py-6 text-[14px] text-dim sm:px-6">
             <p className="max-w-3xl">Forecasts are statistical estimates, not betting advice. Data from the SportsDataverse archive, ESPN and the NBA&rsquo;s official injury report. Not affiliated with or endorsed by the NBA; team names and logos belong to their owners.</p>
+            <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1"><Link href="/pricing" className="link">Free and Pro</Link><Link href="/model" className="link">How the forecasts work</Link></p>
           </div>
         </footer>
         <TabBar />

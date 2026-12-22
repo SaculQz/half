@@ -14,6 +14,7 @@ const LINKS: [string, string, string, ReactNode][] = [
   ["/teams", "Team stats", "Team stats", icon(<path d="M3 17l6-6 4 4 8-9M15 6h6v6" />)],
   ["/tracker", "Pick history", "Pick history", icon(<><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>)],
   ["/model", "Model", "The model", icon(<><circle cx="6" cy="6" r="2.500" /><circle cx="18" cy="6" r="2.500" /><circle cx="12" cy="18" r="2.500" /><path d="M7.200 8.200l3.600 7.600M16.800 8.200l-3.600 7.600M8.500 6h7" /></>)],
+  ["/pricing", "Free and Pro", "Free and Pro", icon(<path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z" />)],
 ];
 const useActive = () => {
   const path = usePathname();

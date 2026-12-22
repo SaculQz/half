@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Follow } from "@/components/favorites";
 import { SeasonChart } from "@/components/charts";
 import { TeamLogo } from "@/components/team-logo";
 import { Back, Empty, Form, Panel, Section, Status } from "@/components/ui";
@@ -41,7 +42,7 @@ export default async function TeamPage({ params }: Props) {
     <div className="space-y-12">
       <div className="relative -mx-4 -mt-5 overflow-hidden p-4 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:p-8" style={{ background: `linear-gradient(120deg, ${deepColor(team)}, color-mix(in oklab, ${deepColor(team)} 35%, var(--color-panel)))` }}>
         <TeamLogo team={team} size={560} eager ghost className="absolute -top-20 -right-32 max-w-none opacity-15" />
-        <div className="relative"><Back href="/teams">All teams</Back>
+        <div className="relative"><div className="flex flex-wrap items-center justify-between gap-3"><Back href="/teams">All teams</Back><Follow kind="team" id={team.id} name={team.fullName} /></div>
           <div className="mt-6 flex items-center gap-5 sm:gap-8"><TeamLogo team={team} size={150} eager className="max-sm:!h-24 max-sm:!w-24" />
             <div className="min-w-0"><h1 className="sm:!text-5xl">{team.fullName}</h1><p className="num mt-2 text-lg text-white/85"><span className="score text-3xl text-white">{r.w}-{r.l}</span> &nbsp;{ordinal(r.seed)} in the {team.conference}</p>
               <div className="mt-3 flex flex-wrap items-center gap-3"><Form games={team.form} wrap />{r.streak && <span className="text-[15px] font-semibold">{r.streak.startsWith("W") ? "Won" : "Lost"} {r.streak.slice(1)} straight</span>}</div></div></div>

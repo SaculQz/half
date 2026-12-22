@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GemScore, Jersey } from "@/components/gems/art";
 import { GameLog } from "@/components/gems/charts";
-import { ProOnly, ProTag } from "@/components/me";
+import { Follow } from "@/components/favorites";
+import { LeagueProfile, ReportButton } from "@/components/gems/profile";
+import { ProTag } from "@/components/me";
 import { TeamLogo } from "@/components/team-logo";
 import { Back, Panel, Section } from "@/components/ui";
 import { deepColor, teamColor } from "@/lib/color";
@@ -31,7 +33,7 @@ export default async function PlayerPage({ params }: Props) {
     <div className="space-y-12">
       <div className="relative -mx-4 -mt-5 overflow-hidden p-4 sm:mx-0 sm:mt-0 sm:rounded-3xl sm:p-8" style={{ background: `radial-gradient(44rem 26rem at 12% 60%, ${deepColor(team)}, transparent), linear-gradient(120deg,#171b3d,#0a0d20)` }}>
         <TeamLogo team={team} size={520} eager ghost className="absolute -top-16 -right-24 max-w-none opacity-10" />
-        <div className="relative"><Back href="/gems">Hidden Gems</Back>
+        <div className="relative"><div className="flex flex-wrap items-center justify-between gap-3"><Back href="/gems">Hidden Gems</Back><span className="flex flex-wrap gap-2"><ReportButton id={p.id} /><Follow kind="player" id={p.id} name={p.name} /></span></div>
           <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-6">
             <Jersey team={team} number={p.jersey} name={p.name} size={176} className="shrink-0 drop-shadow-2xl max-sm:!h-32 max-sm:w-28" />
             <div className="min-w-0 flex-1 basis-64 max-sm:order-3 max-sm:basis-full"><h1 className="sm:!text-5xl">{p.name}</h1>
@@ -62,10 +64,7 @@ export default async function PlayerPage({ params }: Props) {
       </Section>
 
       <Section title="Against the league" note={<>Percentile among {gems?.players.length ?? "all"} regulars. Counting stats are per 36 minutes. <ProTag /></>}>
-        <ProOnly what="Full percentile profile"><Panel className="p-5 sm:p-6"><div className="grid gap-x-10 gap-y-4 md:grid-cols-2">{doc.stats.map((s) => (
-          <div key={s.key}><div className="num flex justify-between text-[16px]"><span>{s.label}</span><span><b>{s.value === null ? "–" : s.key === "io" || s.key === "id" ? signed(s.value) : `${s.value.toFixed(1)}${["ts", "fg3", "usage"].includes(s.key) ? "%" : ""}`}</b> <span className="text-dim">{s.pct === null ? "" : ordinal(Math.min(99, Math.max(1, s.pct)))}</span></span></div>
-            <div className="mt-1.5 h-2.5 rounded-full bg-raised"><div className="h-full rounded-full" style={{ width: `${s.pct ?? 0}%`, background: color, opacity: (s.pct ?? 0) >= 50 ? 1 : 0.5 }} /></div></div>))}</div>
-          {doc.official.net !== null && <p className="num mt-6 border-t border-line pt-4 text-[15px] text-soft">With him on the floor his team scores {doc.official.off} and allows {doc.official.def} points per 100 possessions, a net of {signed(doc.official.net)}. The team&rsquo;s overall net is {signed(doc.official.teamNet)}.</p>}</Panel></ProOnly>
+        <LeagueProfile id={p.id} color={color} preview={doc.stats.filter((x) => ["pts36", "ts", "io"].includes(x.key))} total={doc.stats.length} />
       </Section>
 
       {twins.length > 0 && <Section title="Similar players" note="Closest scouted players at his position in scoring, rebounding, assists, minutes and usage.">

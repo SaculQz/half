@@ -25,7 +25,7 @@ export function Practice({ teams }: { teams: Team[] }) {
         {can.team && <div><p className="mb-2 text-soft">Team{o.team ? `: ${teams.find((t) => t.id === o.team)?.fullName}` : ": any"}</p><div className="flex flex-wrap gap-1">{[...teams].sort((a, b) => a.abbr.localeCompare(b.abbr)).map((t) => <button key={t.id} type="button" title={t.fullName} aria-label={t.fullName} aria-pressed={o.team === t.id} onClick={() => setO({ ...o, team: o.team === t.id ? undefined : t.id })} className={`rounded-xl p-1.5 hover:bg-raised ${o.team === t.id ? "bg-white/25 ring-2 ring-white" : ""}`}><TeamLogo team={t} size={38} /></button>)}</div></div>}
       </div></ProOnly>}
       <button type="button" onClick={() => router.push(`/play/${mode}?r=${roundId(newSeed(), me.pro && isCustom(use) ? use : {})}`)} className="rounded-full px-8 py-4 text-xl font-extrabold text-[#0a0d20] transition-transform hover:scale-105 active:scale-95" style={{ background: INFO[mode].color }}>Start practice</button>
-      <p className="max-w-2xl text-[15px] text-dim">Practice earns a little XP (up to 50 a day) and never affects streaks or leaderboards.{!me.pro && " Free accounts get three practice rounds a day."}</p>
+      <p className="max-w-2xl text-[15px] text-dim">Practice earns a little XP (up to 50 a day) and never affects streaks or leaderboards.{!me.pro && ` Free accounts get ${me.limits.practice} practice rounds a day.`}</p>
     </div>
   );
 }

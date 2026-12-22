@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { cookies } from "next/headers";
+import { DEFAULTS, type Limit, type Limits, type Prices } from "../plans";
 import { build, PlayError, start, step, view } from "./engine";
 import { addDays, etDay, FIRST_DAY, isCustom, parseRound, type Round } from "./rounds";
 import { MODES, type Action, type Bank, type Content, type Mode, type State, type View } from "./types";
@@ -48,7 +49,8 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
 // ---------------------------------------------------------------- sessions (Supabase Auth, tokens in httpOnly cookies)
 
 interface Tokens { access_token: string; refresh_token: string; expires_in: number }
-export interface Profile { id: string; username: string; plan: "free" | "pro"; friend_code: string; created_at: string }
+export interface Membership { status: "active" | "past_due" | "canceled" | "expired"; period: "month" | "year"; provider: "test" | "stripe"; until: string; ends: boolean; since: string }
+export interface Profile { id: string; username: string; plan: "free" | "pro"; friend_code: string; created_at: string; limits?: Partial<Limits>; membership?: Membership | null }
 const AT = "hc_at", RT = "hc_rt";
 export async function auth(p: string, init: { method?: string; token?: string; json?: unknown; admin?: boolean } = {}) {
   const key = init.admin ? process.env.SUPABASE_SECRET_KEY! : process.env.SUPABASE_PUBLISHABLE_KEY!;
@@ -87,6 +89,25 @@ export async function currentUser(): Promise<Profile | null> {
 const safeName = (n: unknown, id: string) => (typeof n === "string" && /^[A-Za-z0-9_]{3,16}$/.test(n) ? n : `fan_${id.replace(/-/g, "").slice(0, 8)}`);
 export async function mustUser() { return (await currentUser()) ?? (() => { throw new HttpError(401, "Sign in first."); })(); }
 export const isPro = (p: Profile | null) => proOpen() || p?.plan === "pro";
+/** How much of something this person may use. Null is no limit, 0 is not included. Always worked out here, from the database. */
+export const limitsFor = (p: Profile | null): Limits => ({ ...DEFAULTS[isPro(p) ? "pro" : "free"], ...(p && p.plan === (isPro(p) ? "pro" : "free") ? p.limits : null) });
+export const limitFor = (p: Profile | null, k: Limit) => limitsFor(p)[k];
+
+// ---------------------------------------------------------------- membership settings
+
+const cents = (x: string | undefined, d: number) => { const v = Number(x); return x && Number.isInteger(v) && v >= 0 && v < 100_000 ? v : d; };
+export const prices = (): Prices => ({ month: cents(process.env.PRICE_MONTHLY, 999), year: cents(process.env.PRICE_YEARLY, 7999) });
+/** Pretend payments, for trying the membership system. Never on the public site, whatever the setting says. */
+export const billingTest = () => process.env.BILLING_TEST === "true" && process.env.VERCEL_ENV !== "production";
+let google: { at: number; on: boolean } | null = null;
+/** Is Google sign-in switched on in the Supabase project? Asked at most every ten minutes. */
+export async function googleOn(): Promise<boolean> {
+  if (!accountsOn()) return false;
+  if (!google || Date.now() - google.at > 600_000) {
+    try { const r = await auth("settings"); google = { at: Date.now(), on: r.ok && r.data?.external?.google === true }; } catch { google = { at: Date.now() - 540_000, on: false }; }
+  }
+  return google.on;
+}
 
 // ---------------------------------------------------------------- rounds
 
@@ -94,7 +115,6 @@ let loaded: Promise<Bank> | null = null;
 export const bank = () => (loaded ??= readFile(path.join(process.cwd(), "data", "bank.json"), "utf8").then((t) => JSON.parse(t) as Bank).catch((e) => { loaded = null; throw e; }));
 const salt = () => createHash("sha256").update(process.env.DAILY_SECRET ?? process.env.SUPABASE_SECRET_KEY ?? "halfcourt").digest("hex");
 
-export const FREE_PRACTICE = 3;
 const memo = new Map<string, Content>();
 async function content(b: Bank, mode: Mode, r: Round): Promise<Content> {
   const k = `${mode}|${r.id}`;
@@ -129,7 +149,8 @@ export async function playRound(input: { mode?: unknown; round?: unknown; action
     if (r.day && r.day < today && !(r.day === addDays(today, -1) && input.state?.moves?.length)) throw new HttpError(402, "Past challenges are part of Pro.");
     if (mode === "survival" || isCustom(r.options)) throw new HttpError(402, "This is part of Pro.");
     if (!r.day && !user) throw new HttpError(401, "Sign in to play practice and friend rounds.");
-    if (!r.day && user && (await rpc<number>("practice_today", { p_user: user.id })) >= FREE_PRACTICE) throw new HttpError(402, `Free accounts get ${FREE_PRACTICE} practice rounds a day. Pro has no limit.`);
+    const allowed = limitFor(user, "practice");
+    if (!r.day && user && allowed !== null && (await rpc<number>("practice_today", { p_user: user.id })) >= allowed) throw new HttpError(402, `Free accounts get ${allowed} practice rounds a day. Pro has no limit.`);
   }
   const c = await content(b, mode, r);
   let s: State = start();

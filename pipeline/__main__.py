@@ -222,7 +222,7 @@ def history(now):
     model = impact.fit(last)
     tradecheck.run(model, last)
     (MODEL_DIR / "gemcheck.json").write_text(json.dumps(gems.history_check(model, 2015, last), indent=1))
-    public = ROOT / "public" / "history"
+    public = ROOT / "data" / "history"
     public.mkdir(parents=True, exist_ok=True)
     teams = []
     for y in range(official.FIRST, last + 1):

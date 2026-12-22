@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CATEGORIES, filterGems, type GemCard, type GemFilter } from "@/lib/gems";
 import type { Team } from "@/lib/types";
 import { deepColor, teamColor } from "@/lib/color";
 import { signed } from "@/lib/format";
 import { TeamLogo } from "../team-logo";
-import { ProOnly, ProTag } from "../me";
+import { useMe } from "../me";
 import { GemScore, Jersey, Spark } from "./art";
 import { Compare } from "./compare";
 
@@ -70,7 +70,9 @@ function Card({ p, team, category, picked, onPick, full }: { p: GemCard; team: T
 export function GemsBoard({ players, teams }: { players: GemCard[]; teams: Team[] }) {
   const [f, setF] = useState(START);
   const [shown, setShown] = useState(PAGE);
+  const { me } = useMe();
   const [picks, setPicks] = useState<number[]>([]);
+  useEffect(() => { const x = new URLSearchParams(location.search).get("compare")?.split(",").map(Number).filter((id) => players.some((p) => p.id === id)); if (x?.length) setPicks(x.slice(0, 3)); }, [players]);
   const by = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const list = useMemo(() => filterGems(players, f), [players, f]);
   const set = (x: Partial<GemFilter>) => { setF((o) => ({ ...o, ...x })); setShown(PAGE); };
@@ -93,18 +95,18 @@ export function GemsBoard({ players, teams }: { players: GemCard[]; teams: Team[
       </div>
       <p className="text-[15px] text-dim" aria-live="polite">{cat ? `${cat.blurb}. ` : ""}{list.length} player{list.length === 1 ? "" : "s"}.{changed ? <> <button type="button" className="link" onClick={() => setF({ ...START, category: f.category })}>Clear filters</button></> : null}</p>
 
-      {picks.length > 0 && <ProOnly what="Side-by-side comparison"><Compare ids={picks} players={players} teams={by} onChange={setPicks} /></ProOnly>}
+      {picks.length > 0 && <Compare ids={picks} players={players} teams={by} onChange={setPicks} />}
 
       {list.length === 0 ? (
         <div className="rounded-2xl border border-line bg-panel px-5 py-8"><p className="text-lg font-bold">Nobody fits all of those filters right now</p><button type="button" className="link mt-2" onClick={() => setF(START)}>Show every gem</button></div>
       ) : (
         <>
           <Lead p={list[0]} team={by[list[0].team]} category={f.category} />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.slice(1, shown + 1).map((p) => <Card key={p.id} p={p} team={by[p.team]} category={f.category} picked={picks.includes(p.id)} full={picks.length >= 3} onPick={() => setPicks((x) => (x.includes(p.id) ? x.filter((i) => i !== p.id) : [...x, p.id]))} />)}</div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.slice(1, shown + 1).map((p) => <Card key={p.id} p={p} team={by[p.team]} category={f.category} picked={picks.includes(p.id)} full={picks.length >= (me.pro ? 3 : 2)} onPick={() => setPicks((x) => (x.includes(p.id) ? x.filter((i) => i !== p.id) : [...x, p.id]))} />)}</div>
           {list.length > shown + 1 && <button type="button" onClick={() => setShown(shown + PAGE)} className="mx-auto block rounded-full bg-raised px-6 py-3 font-bold hover:bg-line">Show more</button>}
         </>
       )}
-      {picks.length === 0 && <p className="text-[15px] text-dim">Tap Compare on up to three players to see them side by side. <ProTag /></p>}
+      {picks.length === 0 && <p className="text-[15px] text-dim">Tap Compare on two or three players to see them side by side.</p>}
     </div>
   );
 }

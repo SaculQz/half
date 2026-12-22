@@ -31,7 +31,8 @@ export const Quiet = ({ children, onClick, disabled }: { children: ReactNode; on
 /** Free members get 1,000 runs. The 10,000-run setting is part of Pro. */
 export function Runs({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const { me } = useMe();
-  useEffect(() => { if (!me.pro && value > 1000) onChange(1000); }, [me.pro, value, onChange]);
+  const most = me.limits.sim_runs ?? 10_000;
+  useEffect(() => { if (value > most) onChange(most); }, [most, value, onChange]);
   return <span className="inline-flex items-center gap-2">{me.pro ? <Segmented label="How many seasons" value={String(value)} onChange={(v) => onChange(Number(v))} options={[{ value: "1000", label: "1,000" }, { value: "10000", label: "10,000" }]} /> : <span className="text-[15px] text-dim">1,000 runs. 10,000 with</span>}<ProTag /></span>;
 }
 
@@ -46,7 +47,7 @@ export const FIN = { champion: "Champions", finals: "Lost in the Finals", playof
 export function TeamPicker({ all, teams, value, onChange, label }: { all: TeamYear[]; teams: Record<number, Team>; value: TeamYear; onChange: (t: TeamYear) => void; label: string }) {
   const { me } = useMe();
   const seasons = [...new Set(all.map((t) => t.y))].sort((a, b) => b - a);
-  const open = me.pro ? seasons : seasons.slice(0, 5);
+  const open = me.limits.past_seasons === null ? seasons : seasons.slice(0, me.limits.past_seasons);
   const list = all.filter((t) => t.y === value.y).sort((a, b) => a.name.localeCompare(b.name));
   const look = lookOf(value, teams[value.id]);
   const box = "w-full rounded-xl border border-white/20 bg-night/70 px-3 py-2.5 text-[16px] font-semibold text-ink";
@@ -74,7 +75,7 @@ export function useSeasonPlayers<T>(y: number, current: { season: number; rows: 
   useEffect(() => {
     if (y === current.season || cacheBox.has(y)) return;
     let on = true;
-    fetch(`/history/players-${y}.json`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { cacheBox.set(y, d.rows); if (on) bump((x) => x + 1); }).catch(() => on && setBad(y));
+    fetch(`/api/history/players-${y}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { cacheBox.set(y, d.rows); if (on) bump((x) => x + 1); }).catch(() => on && setBad(y));
     return () => { on = false; };
   }, [y, current.season]);
   return { rows: y === current.season ? current.rows : ((cacheBox.get(y) as T[]) ?? null), error: bad === y };

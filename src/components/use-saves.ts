@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { call } from "./play/store";
 import { useMe } from "./me";
 
-export type SaveKind = "trade" | "comparison" | "lineup";
+export type SaveKind = "trade" | "comparison";
 export interface Saved { id: string; kind: SaveKind; title: string; /** The part of a link after "?". */ query: string; at: string }
 const KEY = "halfcourt-saves-1", MAX = 50;
 const local = (): Saved[] => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };

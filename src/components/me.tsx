@@ -1,9 +1,11 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { DEFAULTS, type Limits, type Prices } from "@/lib/plans";
 
-export interface Me { accounts: boolean; user: { name: string; plan: "free" | "pro"; code: string } | null; proOpen: boolean; pro: boolean }
-const NOBODY: Me = { accounts: false, user: null, proOpen: true, pro: true };
+export interface Membership { status: "active" | "past_due" | "canceled" | "expired"; period: "month" | "year"; provider: "test" | "stripe"; until: string; ends: boolean; since: string }
+export interface Me { accounts: boolean; google: boolean; user: { name: string; plan: "free" | "pro"; code: string; membership: Membership | null } | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
+const NOBODY: Me = { accounts: false, google: false, user: null, proOpen: true, pro: true, limits: DEFAULTS.pro, prices: { month: 999, year: 7999 }, billingTest: false };
 const Ctx = createContext<{ me: Me; ready: boolean; refresh: () => Promise<void> }>({ me: NOBODY, ready: false, refresh: async () => {} });
 export const useMe = () => useContext(Ctx);
 
@@ -19,14 +21,16 @@ export function MeProvider({ children }: { children: ReactNode }) {
 
 export const ProTag = () => <span className="rounded-md bg-gradient-to-r from-blue to-violet px-1.5 py-0.5 align-middle text-[12px] font-extrabold text-[#050817]">Pro</span>;
 
-/** Shows Pro features to Pro members, or to everyone while Pro is in open preview. */
-export function ProOnly({ children, what }: { children: ReactNode; what: string }) {
+/** One quiet card in the place where a Pro feature would be. No pop-ups. */
+export const ProCard = ({ what, children }: { what: string; children?: ReactNode }) => (
+  <div className="rounded-2xl border border-violet/50 bg-[linear-gradient(120deg,#2a1c66,#11142c_70%)] p-6">
+    <p className="text-lg font-bold">{what} <ProTag /></p>
+    <p className="mt-1 max-w-xl text-soft">{children ?? "This is part of Halfcourt Pro."} <Link href="/pricing" className="link">See Free and Pro</Link></p>
+  </div>
+);
+
+/** Hides a Pro section from free members. The data behind it is checked again on the server. */
+export function ProOnly({ children, what, line }: { children: ReactNode; what: string; line?: string }) {
   const { me } = useMe();
-  if (me.pro) return <>{children}</>;
-  return (
-    <div className="rounded-2xl border border-violet/50 bg-[linear-gradient(120deg,#2a1c66,#11142c_70%)] p-6">
-      <p className="text-lg font-bold">{what} <ProTag /></p>
-      <p className="mt-1 max-w-xl text-soft">This is part of Halfcourt Pro. <Link href="/play/pro" className="link">See what is free and what is Pro</Link></p>
-    </div>
-  );
+  return me.pro ? <>{children}</> : <ProCard what={what}>{line}</ProCard>;
 }

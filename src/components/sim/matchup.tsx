@@ -8,14 +8,24 @@ import { matchColors } from "@/lib/color";
 import { pct, seasonLabel, signed } from "@/lib/format";
 import { TeamLogo } from "../team-logo";
 import { Panel, Section, Segmented } from "../ui";
+import { useMe } from "../me";
 import { Court, Go, lookOf, Quiet, TeamPicker } from "./parts";
 
-export function MatchupSim({ history, now, teams, model }: { history: TeamYear[]; now: TeamYear[]; teams: Team[]; model: SimModel }) {
+export function MatchupSim({ recent, now, teams, model }: { recent: TeamYear[]; now: TeamYear[]; teams: Team[]; model: SimModel }) {
   const by = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
+  const { me, ready } = useMe();
+  // Older seasons are fetched, because how far back someone can go depends on the plan.
+  const [history, setHistory] = useState(recent);
   const all = useMemo(() => [...now, ...history], [now, history]);
-  const find = (y: number, id: number) => all.find((t) => t.y === y && t.id === id);
-  const [a, setA] = useState<TeamYear>(() => find(2017, 9) ?? all[0]);
-  const [b, setB] = useState<TeamYear>(() => find(1997, 4) ?? all[1]);
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!ready || me.limits.past_seasons !== null) return;
+    let on = true;
+    fetch("/api/history/teams").then((r) => (r.ok ? r.json() : Promise.reject())).then((d: TeamYear[]) => { if (!on) return; setHistory(d); if (touched.current) return; const x = d.find((t) => t.y === 2017 && t.id === 9), y = d.find((t) => t.y === 1997 && t.id === 4); if (x && y) { setA(x); setB(y); } }).catch(() => { /* the last few seasons still work */ });
+    return () => { on = false; };
+  }, [ready, me.limits.past_seasons]);
+  const [a, setA] = useState<TeamYear>(() => now[0]);
+  const [b, setB] = useState<TeamYear>(() => recent.find((t) => t.fin === "champion") ?? now[1]);
   const [venue, setVenue] = useState<Venue>("neutral");
   const [era, setEra] = useState<"now" | "a" | "b">("now");
   const la = lookOf(a, by[a.id]), lb = lookOf(b, by[b.id]);
