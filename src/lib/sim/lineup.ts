@@ -32,7 +32,7 @@ export function availabilityChange(roster: Player[], active: Set<number>, teamGa
 }
 
 /** Projected minutes with the missing time shared out in proportion, nobody above 42. */
-export function shareMinutes(roster: Player[], active: Set<number>): Map<number, number> {
+export function shareMinutes(roster: Pick<Player, "id" | "mpg">[], active: Set<number>): Map<number, number> {
   const inn = roster.filter((p) => active.has(p.id)).sort((a, b) => b.mpg - a.mpg).slice(0, 11);
   const out = new Map(inn.map((p) => [p.id, p.mpg]));
   for (let k = 0; k < 12; k++) {

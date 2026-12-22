@@ -6,6 +6,7 @@
  "teams": 430,
  "slope": 0.63,
  "slopeError": 0.26,
+ "unexplained": 2.3,
  "spreadNow": 0.71,
  "spreadLater": 0.71,
  "aging": {

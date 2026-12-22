@@ -67,6 +67,8 @@
 @keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 @keyframes flip-in { from { transform: rotateX(-80deg); opacity: 0; } }
 @keyframes fall { to { transform: translate3d(var(--dx), 95vh, 0) rotate(var(--r)); opacity: .2; } }
+@keyframes reveal { from { transform: scaleX(0); } }
+.reveal { animation: reveal 700ms cubic-bezier(.2,.7,.2,1) both; }
 .pop { animation: pop 380ms cubic-bezier(.2,.8,.3,1.2) both; }
 .shake { animation: shake 420ms ease both; }
 .flip-in { animation: flip-in 420ms cubic-bezier(.2,.7,.2,1) both; transform-origin: top; }

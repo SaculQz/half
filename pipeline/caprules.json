@@ -64,6 +64,22 @@
    "Moussa Cisse": "would have to agree, and cannot go to New York",
    "Mason Plumlee": "cannot be traded until three months after he signed",
    "Brandin Podziemski": "counts as $19.3M for the team receiving him"
+  },
+  "incoming": {
+   "Brandin Podziemski": 19300000
+  }
+ },
+ "exceptions": {
+  "asOf": "2026-12-15",
+  "amount": {
+   "30": 40800000,
+   "29": 28900000,
+   "2": 27700000,
+   "15": 25500000,
+   "25": 17700000,
+   "5": 16700000,
+   "26": 15000000,
+   "8": 15000000
   }
  }
 }

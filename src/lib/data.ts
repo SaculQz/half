@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { GamesDoc, MatchupDoc, MetaDoc, ModelDoc, TeamDoc, TeamsDoc, Team, TrackerDoc } from "./types";
 import type { GemsDoc, PlayerDoc } from "./gems";
+import type { TradeDoc } from "./trade/types";
 import type { PoolDoc, SimDoc, TeamYear } from "./sim/types";
 
 /** How long a page may reuse data before asking the database again. */
@@ -60,6 +61,7 @@ export const getGems = async () => (await read("gems")) as GemsDoc | null;
 export const getPlayer = async (id: string) => (await read(`player:${id}`)) as PlayerDoc | null;
 export const getSim = async () => (await read("sim")) as SimDoc | null;
 export const getPool = async () => (await read("pool")) as PoolDoc | null;
+export const getTrade = async () => (await read("trade")) as TradeDoc | null;
 export const getTeamYear = async () => (await read("teamyear")) as { teams: TeamYear[] } | null;
 
 export type TeamMap = Record<number, Team>;

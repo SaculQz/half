@@ -58,7 +58,7 @@ def test_acquired():
 
 def test_published_salaries_fill_gaps_and_expire():
     pub = json.loads(C.PUBLISHED.read_text())
-    base = {"flags": [], "how": "signed", "on": "2026-07-10", "pay": None, "out": None, "in": None, "years": None}
+    base = {"flags": [], "twoWay": False, "how": "signed", "on": "2026-07-10", "pay": None, "out": None, "in": None, "years": None}
     p = base | {"name": "LeBron James"}
     C.correct(p, pub)
     assert (p["pay"], p["years"], p["src"]) == (3_900_000, 1, "published")

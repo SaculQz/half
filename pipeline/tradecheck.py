@@ -111,7 +111,9 @@ def run(m: dict, last: int, first: int = 2005) -> dict:
     A = (X * r.w.to_numpy()[:, None]).T @ X
     b = np.linalg.solve(A, (X * r.w.to_numpy()[:, None]).T @ r.real)
     s2 = float((r.w * (r.real - X @ b) ** 2).sum() / (len(r) - 2))
+    # Results over 30 to 50 games are noisy by themselves (13 points a game). What is left over is real change the numbers missed.
+    left = float(np.sqrt(max(0, np.average((r.real - X @ b) ** 2 - 169 / r.w, weights=r.w))))
     out = {"seasons": [first, last], "teams": len(r), "slope": round(float(b[1]), 2), "slopeError": round(float(np.sqrt(np.linalg.inv(A)[1, 1] * s2)), 2),
-           "spreadNow": round(float(r.now.std()), 2), "spreadLater": round(float(r.later.std()), 2), "aging": curve}
+           "unexplained": round(left, 1), "spreadNow": round(float(r.now.std()), 2), "spreadLater": round(float(r.later.std()), 2), "aging": curve}
     CHECK.write_text(json.dumps(out, indent=1))
     return out

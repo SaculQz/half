@@ -80,6 +80,8 @@ def correct(p: dict, pub: dict) -> None:
         p.update(pay=pay, out=pay, years=last - pub["season"] + 1, src="published", **{"in": pay})
     if p["name"] in pub["held"]:
         p["flags"].append("held")
+    if p["twoWay"]:                                        # two-way pay is separate and does not count against the cap
+        p.update(pay=None, out=None, years=None, src=None, **{"in": None})
 
 
 def check(teams: dict[int, list[dict]]) -> None:
