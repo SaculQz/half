@@ -9,7 +9,8 @@ import type { PoolDoc, SimDoc, TeamYear } from "./sim/types";
 /** How long a page may reuse data before asking the database again. */
 const REVALIDATE_SECONDS = 300;
 
-export const usingDatabase = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY);
+/** Pages read the bundled files unless SITE_DATA=supabase. Accounts and games use Supabase whenever its keys are set. */
+export const usingDatabase = () => process.env.SITE_DATA === "supabase" && Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY);
 
 async function fromDatabase(key: string): Promise<unknown> {
   const apikey = process.env.SUPABASE_PUBLISHABLE_KEY!;

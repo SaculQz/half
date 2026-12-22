@@ -27,7 +27,7 @@ WEST = {1610612742, 1610612743, 1610612744, 1610612745, 1610612746, 1610612747, 
 
 
 def yr(y: int) -> str:
-    return f"{y - 1}-{str(y)[2:]}"
+    return f"{y - 1}–{str(y)[2:]}"
 
 
 class Data:
@@ -405,12 +405,12 @@ def validate(D: Data, B: dict) -> list[str]:
         need(fin.get(y) == (w, l), f"{y} Finals: {fin.get(y)}")
     need(all(y in fin for y in range(FIRST, D.last + 1)), "a season has no champion")
     ans = {t["q"]: t["options"][t["answer"]] for t in B["trivia"]}
-    for q, a in (("Who led the NBA in points per game in 2005-06?", "Kobe Bryant"), ("Who was the No. 1 pick in the 2003 NBA draft?", "LeBron James"),
-                 ("Who scored 81 points against the Toronto Raptors on January 22, 2006?", "Kobe Bryant"), ("How many games did the Golden State Warriors win in the 2015-16 regular season?", "73"),
+    for q, a in (("Who led the NBA in points per game in 2005–06?", "Kobe Bryant"), ("Who was the No. 1 pick in the 2003 NBA draft?", "LeBron James"),
+                 ("Who scored 81 points against the Toronto Raptors on January 22, 2006?", "Kobe Bryant"), ("How many games did the Golden State Warriors win in the 2015–16 regular season?", "73"),
                  ("Which team selected Stephen Curry in the 2009 NBA draft?", "Golden State Warriors")):
         need(ans.get(q) == a, f"{q} -> {ans.get(q)}")
-    for q, a in (("rebounds per game in 1996-97", "Dennis Rodman"), ("points per game in 2002-03", "Tracy McGrady"), ("blocks per game in 2004-05", "Andrei Kirilenko"),
-                 ("blocks per game in 2020-21", "Myles Turner"), ("assists per game in 2004-05", "Steve Nash")):
+    for q, a in (("rebounds per game in 1996–97", "Dennis Rodman"), ("points per game in 2002–03", "Tracy McGrady"), ("blocks per game in 2004–05", "Andrei Kirilenko"),
+                 ("blocks per game in 2020–21", "Myles Turner"), ("assists per game in 2004–05", "Steve Nash")):
         x = ans.get(f"Who led the NBA in {q}?")
         need(x in (a, None), f"{q} -> {x}")
     # 3. Every question is well formed and has exactly one right answer.
@@ -438,7 +438,7 @@ def build(last: int) -> dict:
             uniq.append(t)
     P = pool(D)
     second_round_fix(D, P)
-    B = {"through": last, "criteria": [{"key": k, "label": l} for k, l in CRITERIA], "trivia": uniq, "players": P, "duels": duel_stats(D), "fives": fives(D)}
+    B = {"through": last, "teams": {nba.TEAM[t]: D.tname[(last, t)] for t in nba.TEAM}, "criteria": [{"key": k, "label": l} for k, l in CRITERIA], "trivia": uniq, "players": P, "duels": duel_stats(D), "fives": fives(D)}
     bad = validate(D, B)
     if bad:
         raise SystemExit("Question bank rejected:\n  " + "\n  ".join(bad[:30]))

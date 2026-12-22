@@ -1,6 +1,13 @@
 # Halfcourt
 
-NBA win probabilities from a real statistical model, with every factor explained and every forecast kept on record.
+NBA win probabilities from a real statistical model, plus player scouting, a season and playoff simulator, and six daily games. Everything runs on real NBA records.
+
+| Section | Address | What it does |
+|---|---|---|
+| Matchups | `/` | Win probabilities, explained, with every forecast kept on record |
+| Hidden Gems | `/gems` | Finds players whose numbers have outrun their reputation |
+| Simulator | `/simulator` | Season, title odds, playoff bracket, matchups across eras, lineups, injuries |
+| NBA Games | `/play` | Six daily challenges, practice, leaderboards, badges |
 
 - **Website**: Next.js, TypeScript, Tailwind CSS, Recharts
 - **Model and data jobs**: Python, logistic regression + XGBoost
@@ -39,6 +46,7 @@ The first run downloads about 22 MB of history and takes a few minutes. Later ru
 | `python -m pipeline update` | Gets new data, records forecasts, publishes to the site |
 | `python -m pipeline train` | Retrains the model and reruns the backtest |
 | `python -m pipeline verify` | Checks that no recorded forecast was altered |
+| `python -m pipeline history` | **Once a summer, after the Finals data is in:** refits player impact and rebuilds past seasons and the question bank |
 
 Add `--dry-run` to compute without saving, or `--offline` to use already downloaded files.
 The model retrains by itself when a new season starts.
@@ -51,21 +59,30 @@ The model retrains by itself when a new season starts.
 
 From then on GitHub updates the data hourly from morning to night (Eastern) and commits it, and Vercel redeploys. Git history doubles as a public record of the forecasts.
 
-## 3. Add Supabase (recommended once it is running)
+## 3. Turn on accounts and leaderboards
 
-With Supabase the site updates without redeploying, and the database itself refuses to edit, delete or back-date a forecast.
+The games work without this. Progress is then kept on each visitor's own device, and there are no leaderboards.
 
-1. Create a project at supabase.com.
-2. Open **SQL Editor**, paste `supabase/migrations/0001_init.sql` and run it once.
-3. In **Project Settings > API Keys**, copy the project URL, the publishable key and the secret key.
-4. In GitHub, **Settings > Secrets and variables > Actions**, add `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
-5. Run the **Update forecasts** workflow once and wait for it to pass.
-6. In Vercel, **Settings > Environment Variables**, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then redeploy.
+1. Create a free project at supabase.com.
+2. Open **SQL Editor**. Paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_play.sql`.
+3. In **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's free mail service sends only a few messages an hour, so leave it on only if you connect your own mail service.
+4. In **Project Settings > API Keys**, copy the project URL, the publishable key and the secret key.
+5. In Vercel, **Settings > Environment Variables**, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`, mark the last one **Sensitive**, then redeploy.
 
-Do step 5 before step 6, otherwise the site points at an empty database.
-Keep the **secret** key in GitHub only. Never put it in Vercel, in a file, or in chat.
+Type the secret key into Vercel only. Never put it in a file or in chat.
 
-The recorded track record starts over when you switch, because the database rejects rows it did not receive at the time. Switch early.
+**How cheating is prevented.** Answers stay on the server until they are earned. For members every move is checked and stored by the server, the score is worked out there, and the database allows one result per person per round. Visitors cannot read or write any of these tables.
+
+To try accounts on your own computer without a project, run `node supabase/tests/mock-supabase.mjs` and follow the note at the top of that file.
+
+### Settings
+
+| Variable | Effect |
+|---|---|
+| `PRO_OPEN=false` | Enforces the Free and Pro split. Until you set it, Pro features are open to everyone |
+| `SITE_DATA=supabase` | Also serves forecasts and pages from the database instead of the files in this repository. Needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as GitHub Actions secrets and one successful update first |
+
+No payment system is connected. To give someone Pro by hand, run `update profiles set plan = 'pro' where username = 'Name';` in the SQL editor.
 
 ## Costs and limits
 
@@ -89,6 +106,14 @@ Considered and not used:
 
 - **BALLDONTLIE**: the free tier has only teams, players and games at 5 requests a minute. Injuries start at $9.99 a month and everything else at $39.99. It is the most sensible paid upgrade if ESPN's feed ever breaks.
 - **stats.nba.com**: rich, but unofficial and widely reported to block cloud servers.
+
+## Hidden Gems, Simulator and Games
+
+- **Player impact** is points per 100 possessions above average, learned from 10,215 real five-man lineups (2008-09 to 2025-26) using each player's statistics from the season before. On five held-out seasons its predictions were the right size (slope 1.01) but uncertain: correlation 0.38 for lineups with 300 or more possessions.
+- **Gem Score** is a fixed formula, written out at the top of `pipeline/gems.py` and on the page. In 11 past seasons, top-25 gems gained 0.8 minutes a game after New Year against 0.4 for others, while their Game Score held level. It finds players who are already good; it does not predict improvement.
+- **Season simulator**, checked on 21 seasons stopped at this point of the year: final wins fell inside its 80% range 79% of the time, with an average miss of 4.3 wins.
+- **Player absences**, checked on 14,429 games: teams lost 1.13 points for each point predicted, so results are scaled by that.
+- **Question bank**: 1,761 trivia questions, 2,859 players and 196 starting lineups, all built from official records from 1996-97 on. The build compares two sources (99.3% of 14,569 player seasons identical; official totals win where they differ) and refuses to publish if any check fails.
 
 ## How the model works
 

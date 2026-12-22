@@ -26,7 +26,7 @@ export function ProOnly({ children, what }: { children: ReactNode; what: string 
   return (
     <div className="rounded-2xl border border-violet/50 bg-[linear-gradient(120deg,#2a1c66,#11142c_70%)] p-6">
       <p className="text-lg font-bold">{what} <ProTag /></p>
-      <p className="mt-1 max-w-xl text-soft">This is part of Halfcourt Pro. <Link href="/gems" className="link">See what is free and what is Pro</Link></p>
+      <p className="mt-1 max-w-xl text-soft">This is part of Halfcourt Pro. <Link href="/play/pro" className="link">See what is free and what is Pro</Link></p>
     </div>
   );
 }

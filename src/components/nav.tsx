@@ -8,6 +8,7 @@ const LINKS: [string, string, string, ReactNode][] = [
   ["/", "Matchups", "Matchups", icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3v18M5.600 5.600c3.600 3.600 3.600 9.200 0 12.800M18.400 5.600c-3.600 3.600-3.600 9.200 0 12.800" /></>)],
   ["/gems", "Hidden Gems", "Gems", icon(<path d="M6 4h12l4 6-10 11L2 10zM2 10h20M9 4l-2 6 5 11 5-11-2-6" />)],
   ["/simulator", "Simulator", "Simulator", icon(<path d="M3 5h5v5h5M3 15h5v-5M13 10h4M3 19h9M17 6l4 4-4 4" />)],
+  ["/play", "NBA Games", "Games", icon(<><rect x="2" y="7" width="20" height="12" rx="5" /><path d="M7 11v4M5 13h4M16 12h.01M18.500 14.500h.01" /></>)],
   ["/standings", "Standings", "Standings", icon(<path d="M4 20V11h5v9M9.500 20V4h5v16M15 20v-6h5v6M2 20h20" />)],
   ["/teams", "Team stats", "Team stats", icon(<path d="M3 17l6-6 4 4 8-9M15 6h6v6" />)],
   ["/tracker", "Pick history", "Pick history", icon(<><path d="M9 11l3 3 8-8" /><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>)],
