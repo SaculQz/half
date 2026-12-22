@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --color-floor: #000000;
+  --color-panel: #121412;
+  --color-raised: #1b1e1b;
+  --color-line: #292d29;
+  --color-rule: #3c423c;
+  --color-ink: #eef1ec;
+  --color-soft: #b3bab1;
+  --color-dim: #8a928a;
+  --color-turf: #5cb27a;
+  --color-turf-deep: #17301f;
+  --color-miss: #d98a72;
+  --color-warn: #d9b45f;
+}
+
+@layer base {
+  html { background: var(--color-floor); color-scheme: dark; }
+  body { font-family: var(--font-sans); color: var(--color-ink); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  h1 { font-size: 2rem; line-height: 1.1; font-weight: 640; font-stretch: 112%; letter-spacing: -0.015em; }
+  h2 { font-size: 1.1875rem; line-height: 1.3; font-weight: 620; font-stretch: 108%; }
+  a:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--color-turf); outline-offset: 2px; }
+  button, select { cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; }
+  th { font-weight: 500; color: var(--color-dim); font-size: 13px; }
+}
+
+@utility num { font-variant-numeric: tabular-nums; }
+@utility figure { font-variant-numeric: tabular-nums; font-stretch: 84%; font-weight: 640; letter-spacing: -0.01em; }
+@utility link { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-rule); text-underline-offset: 3px; &:hover { text-decoration-color: var(--color-turf); } }
+
+/* The split point slides when a forecast changes; nothing else moves on its own. */
+.split { transition: width 500ms cubic-bezier(.2,.7,.2,1), background-color 300ms; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

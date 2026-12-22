@@ -1,0 +1,197 @@
+"""Command line entry point.
+
+    python -m pipeline train      retrain on all completed seasons and re-run the backtest
+    python -m pipeline update     refresh data, record predictions, publish the site's data
+    python -m pipeline verify     check the prediction ledger has not been altered
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import logging
+import sys
+
+import numpy as np
+import pandas as pd
+
+from . import backtest, documents, sources
+from .config import FIRST_SEASON, MODEL_DIR, RAW, TRAIN_START, season_for
+from .features import build, fit_value_weights, matrix
+from .ledger import iso, new_rows, verify
+from .model import Blend, fit_before
+from .store import get_store
+
+log = logging.getLogger("halfcourt")
+UTC = dt.timezone.utc
+
+
+def load(now, refresh=True):
+    season = season_for(now.date())
+    if refresh:
+        sources.download(season)
+    ys = range(FIRST_SEASON, season + 1)
+    games = sources.load_games(ys)
+    sched = pd.read_parquet(RAW / f"nba_schedule_{season}.parquet")
+    ids = {t["fullName"]: i for i, t in documents.team_static(sched).items()}
+    return season, games, sched, sources.load_team_box(ys), sources.load_player_box(ys), sources.load_injury_reports(ys, ids)
+
+
+def apply_scoreboard(games: pd.DataFrame, now: dt.datetime):
+    """Overlay same-day time changes and final scores that the daily archive does not have yet."""
+    fresh: dict[int, tuple[int, int]] = {}
+    drop = []
+    for back in (1, 0, -1):
+        day = (now.astimezone(sources.dt.timezone.utc) - dt.timedelta(hours=8, days=back)).date()
+        for s in sources.fetch_scoreboard(day):
+            m = games.game_id == s["game_id"]
+            if not m.any() or games.loc[m, "final"].iloc[0]:
+                continue
+            if s["completed"]:
+                fresh[s["game_id"]] = (int(s["home_score"]), int(s["away_score"]))
+            elif s["status"] in ("STATUS_POSTPONED", "STATUS_CANCELED"):
+                drop.append(s["game_id"])
+            else:
+                games.loc[m, "tip"] = pd.Timestamp(s["tip"])
+    return games[~games.game_id.isin(drop)].reset_index(drop=True), fresh
+
+
+def train(data, now):
+    season, games, sched, tb, pb, rep = data
+    eng, f, _ = build(games, tb, pb, rep)
+    w = fit_value_weights(f)
+    X = matrix(f, w)
+    model = fit_before(X, f, season)
+    log.info("backtesting")
+    bt = backtest.run(X, f, season, model)
+    n = int((f.final & f.season.between(TRAIN_START, season - 1)).sum())
+    digest = hashlib.sha256(json.dumps([model.coef.tolist(), model.temp, w.tolist()]).encode()
+                            + bytes(model.bst.save_raw("json"))).hexdigest()[:8]
+    bt.pop("current")
+    model.save(MODEL_DIR, {"season": season, "version": f"{season}-{digest}", "trainedAt": iso(now), "trainGames": n,
+                           "trainSeasons": [TRAIN_START, season - 1], "valueWeights": w.tolist(), "backtest": bt})
+    log.info("trained %s: %s", f"{season}-{digest}", bt["overall"])
+
+
+def update(args, now):
+    data = load(now, not args.offline)
+    season, games, sched, tb, pb, rep = data
+    meta_path = MODEL_DIR / "model.json"
+    if not meta_path.exists() or json.loads(meta_path.read_text())["season"] != season:
+        log.info("no model for this season yet - training")
+        train(data, now)
+    model, meta = Blend.load(MODEL_DIR)
+    w = np.array(meta["valueWeights"])
+
+    live, fresh, live_error = None, {}, None
+    if not args.offline:
+        try:
+            games, fresh = apply_scoreboard(games, now)
+            live = sources.fetch_live_injuries()
+        except Exception as e:                           # the archive alone is still a valid input
+            live_error = str(e)[:200]
+            log.warning("ESPN live feed unavailable, using the daily archive only: %s", live_error)
+
+    eng, f, ups = build(games, tb, pb, rep, live=live)
+    X = matrix(f, w)
+    z = pd.Series(model.logit(X), index=f.game_id.astype(int))
+    p = 1 / (1 + np.exp(-z))
+    b = documents.Builder(eng, games, sched, w, now, season)
+    byid = {int(g.game_id): g for g in b.g.itertuples()}
+
+    # 1. Record predictions for games that have not tipped off.
+    ux = X[f.game_id.isin(list(ups))]
+    explain = dict(zip(f.game_id[ux.index].astype(int), model.explain(ux)))
+    xrow = {int(f.game_id[i]): ux.loc[i] for i in ux.index}
+    cand = [{"game_id": gid, "tip": iso(byid[gid].tip), "home": int(byid[gid].home), "away": int(byid[gid].away),
+             "home_prob": float(p[gid]),
+             "inputs_hash": hashlib.sha256(np.round(xrow[gid].to_numpy(), 6).tobytes()).hexdigest()[:16]}
+            for gid in ups if gid not in fresh]
+    store = get_store()
+    old = store.read()
+    add = new_rows(old, cand, now, meta["version"])
+    if not args.dry_run:
+        store.append(add)
+    rows = old + add
+    log.info("ledger: %d rows, %d new", len(rows), len(add))
+
+    # 2. Build documents.
+    finals = {int(g.game_id): (int(g.home_score), int(g.away_score)) for g in b.g[b.g.final].itertuples()} | fresh
+    season_now = f.final & (f.season == season)
+    bt = {**meta["backtest"], "current": {int(i): float(p[int(i)]) for i in f.game_id[season_now]}}
+    ps = f[season_now]
+    y_now, p_now = ps.y.to_numpy(), p[ps.game_id.astype(int)].to_numpy()
+    from .model import score
+    bt["seasons"] = [x for x in bt["seasons"] if x["season"] != season] + [
+        {"season": season, "inProgress": True, "homeWinRate": float(y_now.mean()), **score(y_now, p_now)}]
+    recorded = {}
+    for x in rows:
+        if sources.pd.Timestamp(x["created_at"]) < sources.pd.Timestamp(x["tip"]):
+            recorded[x["game_id"]] = float(x["home_prob"])
+
+    last = b.g[b.g.final].date.max()
+    cards, docs = [], {}
+    for gid, g in byid.items():
+        if gid in ups:
+            tipped = g.tip.to_pydatetime() <= now
+            if tipped and gid not in recorded:
+                cards.append(b.game_card(g))             # missed it: say so, never back-fill
+            else:
+                prob = recorded[gid] if tipped else float(p[gid])
+                cards.append(b.game_card(g, prob, "recorded" if gid in recorded else "preview"))
+            if gid in fresh:
+                cards[-1].update(final=True, homeScore=fresh[gid][0], awayScore=fresh[gid][1])
+        elif g.final and (last - g.date).days < 7:
+            cards.append(b.game_card(g, recorded.get(gid, bt["current"].get(gid)),
+                                     "recorded" if gid in recorded else "simulated"))
+    for gid, (row, hc, ac) in ups.items():
+        g = byid[gid]
+        if g.tip.to_pydatetime() <= now:
+            continue                                      # keep the pre-game document as it was
+        hn, an = b.static[g.home]["name"], b.static[g.away]["name"]
+        docs[f"matchup:{gid}"] = {
+            "generatedAt": iso(now), "game": next(c for c in cards if c["gameId"] == gid),
+            "logit": round(float(z[gid]), 4), "factors": b.factors(row, hc, ac, explain[gid], float(z[gid]), hn, an),
+            "home": b.side(g.home, row, "h", hc), "away": b.side(g.away, row, "a", ac),
+            "meetings": b.meetings(g.home, g.away),
+            "history": [{"at": x["created_at"], "homeProb": float(x["home_prob"])} for x in rows if x["game_id"] == gid]}
+    reports = [at for k, v in rep.items() if k[1] >= last for at, *_ in v[-1:]]
+    docs |= {
+        "games": {"generatedAt": iso(now), "games": sorted(cards, key=lambda c: (c["tip"], c["gameId"]))},
+        "teams": b.teams_doc(),
+        "tracker": documents.tracker_doc(rows, finals, bt, b.g, now),
+        "model": documents.model_doc(model, X, f, eng, w, {k: meta[k] for k in (
+            "season", "version", "trainedAt", "trainGames", "trainSeasons")}, bt),
+        "meta": {"generatedAt": iso(now), "season": season, "dataThrough": str(last), "modelVersion": meta["version"],
+                 "injurySource": "espn-live" if live is not None else "official-archive",
+                 "injuryReportAt": max(reports).strftime("%Y-%m-%dT%H:%M") if reports else None,
+                 "liveError": bool(live_error)}}
+    for t in b.static:
+        docs[f"team:{b.static[t]['slug']}"] = b.team_doc(t)
+    if not args.dry_run:
+        store.put_documents(docs)
+    log.info("published %d documents", len(docs))
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="pipeline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["train", "update", "verify"])
+    ap.add_argument("--offline", action="store_true", help="use files already in cache/, make no network calls")
+    ap.add_argument("--dry-run", action="store_true", help="compute everything but write nothing")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    now = dt.datetime.now(UTC).replace(microsecond=0)
+    if args.command == "train":
+        train(load(now, not args.offline), now)
+    elif args.command == "update":
+        update(args, now)
+    else:
+        rows = get_store().read()
+        verify(rows)
+        print(f"Ledger intact: {len(rows)} predictions.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
