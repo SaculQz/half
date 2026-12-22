@@ -188,3 +188,15 @@ def test_supabase_client(monkeypatch):
     assert "Authorization" not in calls[0][2]["headers"]
     s.put_documents({f"k{i}": {} for i in range(45)})
     assert sum(c[0] == "POST" for c in calls) == 3
+
+
+def test_live_injuries_only_apply_before_tip():
+    now = dt.datetime(2026, 12, 22, 1, tzinfo=UTC)
+    live = {7: {1: {"status": "Out", "reason": "Knee"}}}
+    e = F.Engine({}, None, live, now)
+    p = e.players[1]
+    p.name, p.exp_min, p.games, p.last_played = "Test Player", 30, 5, dt.date(2026, 12, 20)
+    e.by_team[7].add(1)
+    status = lambda tip: e.roster_status(7, dt.date(2026, 12, 21), tip, True)[0][0]["status"]
+    assert status(now + dt.timedelta(hours=1)) == "Out"
+    assert status(now - dt.timedelta(hours=1)) is None

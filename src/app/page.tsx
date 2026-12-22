@@ -23,8 +23,8 @@ export default async function GamesPage() {
         <ol className="rail -mx-4 flex gap-3 px-4 sm:mx-0 sm:px-0">
           {best.map((t, i) => (
             <li key={t.id} className="flex-1">
-              <Link href={`/teams/${t.slug}`} className="relative block h-36 min-w-[7.75rem] overflow-hidden rounded-2xl p-3 transition-transform hover:-translate-y-1" style={{ background: `linear-gradient(160deg, ${deepColor(t)}, var(--color-panel))` }}>
-                <TeamLogo team={t} size={104} className="absolute -right-6 -bottom-5 opacity-90" />
+              <Link href={`/teams/${t.slug}`} className="relative block h-44 min-w-[7.75rem] overflow-hidden rounded-2xl p-3 transition-transform hover:-translate-y-1" style={{ background: `linear-gradient(160deg, ${deepColor(t)}, var(--color-panel))` }}>
+                <TeamLogo team={t} size={76} className="absolute -right-2 -bottom-2" />
                 <span className="score text-lg text-white/70">{i + 1}</span>
                 <span className="score mt-1 block text-2xl">{signed(t.values.net)}</span>
                 <span className="block text-[15px] font-semibold">{t.name}</span>

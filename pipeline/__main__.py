@@ -93,7 +93,7 @@ def update(args, now):
             live_error = str(e)[:200]
             log.warning("ESPN live feed unavailable, using the daily archive only: %s", live_error)
 
-    eng, f, ups = build(games, tb, pb, rep, live=live, keep_days=7)
+    eng, f, ups = build(games, tb, pb, rep, live=live, now=now, keep_days=7)
     X = matrix(f, w)
     z = pd.Series(model.logit(X), index=f.game_id.astype(int))
     p = 1 / (1 + np.exp(-z))

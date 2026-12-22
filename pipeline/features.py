@@ -89,7 +89,8 @@ def _mean(xs, default=0.0):
 
 class Engine:
     def __init__(self, reports: dict | None = None, params: Params | None = None,
-                 live: dict[int, dict[int, dict]] | None = None):
+                 live: dict[int, dict[int, dict]] | None = None, now: dt.datetime | None = None):
+        self.now = now                         # today's injury list says nothing about a game already underway
         self.p = params or Params()
         self.reports = reports or {}
         self.live = live                       # {team: {athlete_id: {...}}}; upcoming games only
@@ -120,12 +121,13 @@ class Engine:
         cutoff = tip.astimezone(ET).replace(tzinfo=None) - dt.timedelta(minutes=REPORT_LEAD_MINUTES)
         found = report_as_of(self.reports, tid, date, cutoff)
         carried = False
-        if not found and upcoming and self.live is None:
+        if not found and upcoming and not use_live:
             found = carried_report(self.reports, tid, date, cutoff)
             carried = found is not None
         if found:
             rep_at, rep = found
-        if upcoming and self.live is not None:
+        use_live = upcoming and self.live is not None and (self.now is None or tip > self.now)
+        if use_live:
             live = self.live.get(tid, {})
         known = rep is not None or live is not None
         rows = []
@@ -368,7 +370,7 @@ def build(games: pd.DataFrame, team_box: pd.DataFrame, player_box: pd.DataFrame,
 
     `eng.recent` keeps the pre-game context of games finished in the last `keep_days` days, for display.
     """
-    eng = Engine(reports, params, live)
+    eng = Engine(reports, params, live, now)
     eng.recent = {}
     tb: dict = defaultdict(dict)
     for r in team_box.to_dict("records"):

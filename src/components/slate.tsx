@@ -25,7 +25,8 @@ export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now:
   if (!dates.length) return <Empty title="No games scheduled">The next games appear here as soon as the league publishes them.</Empty>;
 
   const top = headliner(shown, teams);
-  const rest = shown.filter((g) => g !== top);
+  const inPlay = (g: Game) => Number(live.games[g.gameId]?.state === "in");
+  const rest = shown.filter((g) => g !== top).sort((a, b) => inPlay(b) - inPlay(a)); // games in progress first
   const card = (g: Game, big = false) => (
     <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} home={teams[g.home]} away={teams[g.away]} started={g.final || new Date(g.tip) <= new Date(now)} big={big} />
   );
@@ -41,7 +42,7 @@ export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now:
         </p>
       </div>
       {top && <div className="mb-4">{card(top, true)}</div>}
-      <div className="grid gap-4 lg:grid-cols-2">{rest.map((g) => card(g))}</div>
+      <div className="grid gap-4 lg:grid-cols-2 lg:[&>:last-child:nth-child(odd)]:col-span-2">{rest.map((g) => card(g))}</div>
     </div>
   );
 }
@@ -130,7 +131,7 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
           <div className="text-center">
             {hs !== null && as !== null ? (
               <div className={`score flex items-center gap-2 ${big ? "text-4xl md:text-6xl" : "text-3xl"}`}>
-                <span className={as > hs ? "" : "text-soft/70"}>{as}</span><span className="text-dim text-xl">–</span><span className={hs > as ? "" : "text-soft/70"}>{hs}</span>
+                <span className={as >= hs ? "" : "text-soft/70"}>{as}</span><span className="text-dim text-xl">–</span><span className={hs >= as ? "" : "text-soft/70"}>{hs}</span>
               </div>
             ) : <div className={`score text-dim ${big ? "text-4xl md:text-5xl" : "text-2xl"}`}>at</div>}
             {g.h2h && g.h2h.home + g.h2h.away > 0 && (
@@ -147,7 +148,7 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
               <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
                 {state === "post" && hs !== null && as !== null
                   ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick: {fav!.name}</Outcome>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
-                  : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{confidence(p)}</span></>}
+                  : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{state === "in" ? "Pre-game pick" : confidence(p)}</span></>}
               </span>
               <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
             </div>

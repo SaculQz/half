@@ -54,7 +54,7 @@ export function MatchHero({ game: g, home, away, now }: { game: Game; home: Team
             <div className="mb-3 flex items-end justify-between gap-3">
               <span className={`score text-5xl sm:text-8xl ${fav === away ? "" : "text-white/55"}`}>{odds!.away}</span>
               <span className="pb-1 text-center leading-tight sm:pb-3"><span className="block text-lg font-bold sm:text-2xl">{confidence(p) === "Toss-up" ? "Toss-up" : `${fav!.name} to win`}</span>
-                <span className="text-[15px] text-white/75">{state === "post" && hs !== null && as !== null ? <Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "The pick was right" : "The pick was wrong"}</Outcome> : confidence(p) === "Toss-up" ? `Leaning ${fav!.name}` : confidence(p)}</span></span>
+                <span className="text-[15px] text-white/75">{state === "post" && hs !== null && as !== null ? <Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "The pick was right" : "The pick was wrong"}</Outcome> : confidence(p) === "Toss-up" ? `Leaning ${fav!.name}` : state === "in" ? "Pre-game pick" : confidence(p)}</span></span>
               <span className={`score text-5xl sm:text-8xl ${fav === home ? "" : "text-white/55"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={20} />
