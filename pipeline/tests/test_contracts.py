@@ -54,3 +54,20 @@ def test_acquired():
     assert C.acquired("Signed on 11/16/26") == {"how": "signed", "on": "2026-11-16"}
     assert C.acquired("Traded from OKC on 07/19/26") == {"how": "traded", "on": "2026-07-19"}
     assert C.acquired("#20 Pick in 2021 Draft")["how"] == "draft" and C.acquired(None) == {"how": None, "on": None}
+
+
+def test_published_salaries_fill_gaps_and_expire():
+    pub = json.loads(C.PUBLISHED.read_text())
+    base = {"flags": [], "how": "signed", "on": "2026-07-10", "pay": None, "out": None, "in": None, "years": None}
+    p = base | {"name": "LeBron James"}
+    C.correct(p, pub)
+    assert (p["pay"], p["years"], p["src"]) == (3_900_000, 1, "published")
+    p = base | {"name": "LeBron James", "on": "2027-01-04", "pay": 3_900_000}
+    C.correct(p, pub)
+    assert p["pay"] is None
+    p = base | {"name": "Keldon Johnson", "pay": 17_500_000}
+    C.correct(p, pub)
+    assert p["pay"] is None and p["src"] == "disagree"
+    p = base | {"name": "Someone Else", "pay": 5}
+    C.correct(p, pub)
+    assert p["src"] == "feed" and not p["flags"]

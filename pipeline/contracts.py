@@ -1,8 +1,10 @@
 """Trade Lab inputs: who is on each roster, what he earns this season, and what his numbers say.
 
-Salaries come from ESPN's public roster feed, the same source as the site's injury list. The feed has gaps:
-some players have no salary for this season, and team totals leave out money owed to players who were waived.
-Anything missing stays missing (None), and the page then refuses to say a trade works under the cap rules.
+Salaries come from ESPN's public roster feed, the same source as the site's injury list. The feed still shows
+some of last summer's old deals, so salaries.json holds the figures ESPN published on December 15 for players whose
+salary is missing or out of date there. Whoever is in neither, or where the sources cannot both be right, has no
+salary (None), and the page then refuses to say a trade works under the cap rules. Team totals leave out money
+owed to players who were waived.
 If the feed looks wrong as a whole, nothing is published and the last good version stays up.
 """
 from __future__ import annotations
@@ -23,6 +25,7 @@ from .sources import _get, norm_name
 
 log = logging.getLogger("halfcourt.contracts")
 RULES = Path(__file__).with_name("caprules.json")
+PUBLISHED = Path(__file__).with_name("salaries.json")
 CHECK = MODEL_DIR / "tradecheck.json"
 LOW, HIGH = 50_000, 75_000_000        # a full-season salary outside this range is a feed error
 REPLACEMENT = -2.0                    # points per 100 possessions: a player anyone could sign for the minimum
@@ -44,8 +47,6 @@ def parse_roster(doc: dict, season: int) -> list[dict]:
         listed = by_year.get(season)
         if ok and listed and abs(listed - pay) > 1:       # the feed disagrees with itself
             ok = False
-        if not ok:
-            log.info("no usable salary for %s: %s / %s", a["displayName"], {k: c.get(k) for k in ("salary", "season", "active")}, by_year.get(season, max((y for y in by_year if y), default=None)))
         num = lambda k: int(c[k]) if now and ok and isinstance(c.get(k), (int, float)) and LOW <= c[k] <= HIGH else None
         flag = lambda k: bool(now and (c.get(k) or {}).get("active"))
         out.append({
@@ -64,6 +65,21 @@ def acquired(text) -> dict:
     """The league's own note on how a team got him: "Signed on 11/16/26", "Traded from OKC on 07/19/26"."""
     m = re.search(r"^(Signed|Traded|Awarded).*?(\d\d)/(\d\d)/(\d\d)$", str(text or "").strip())
     return {"how": m[1].lower(), "on": f"20{m[4]}-{m[2]}-{m[3]}"} if m else {"how": "draft" if "Draft" in str(text) else None, "on": None}
+
+
+def correct(p: dict, pub: dict) -> None:
+    """Swap in the published salary, unless he has signed somewhere since it was published."""
+    p["src"] = "feed" if p["pay"] is not None else None
+    if p["how"] in ("signed", "awarded") and p["on"] and p["on"] > pub["asOf"]:
+        p.update(pay=None, out=None, years=None, src=None, **{"in": None})      # a new deal nobody has reported here yet
+    elif p["name"] in pub["disagree"]:
+        p.update(pay=None, out=None, years=None, src="disagree", **{"in": None})
+    elif p["name"] in pub["pay"]:
+        m, last = pub["pay"][p["name"]]
+        pay = round(m * 1e6)
+        p.update(pay=pay, out=pay, years=last - pub["season"] + 1, src="published", **{"in": pay})
+    if p["name"] in pub["held"]:
+        p["flags"].append("held")
 
 
 def check(teams: dict[int, list[dict]]) -> None:
@@ -92,6 +108,8 @@ def statlines(season: int, model: dict) -> pd.DataFrame:
 def document(season: int, model: dict, rosters: dict[int, dict] | None = None) -> dict:
     raw = {t: parse_roster(d, season) for t, d in (rosters or fetch_rosters()).items()}
     check(raw)
+    pub = json.loads(PUBLISHED.read_text())
+    pub = pub if pub["season"] == season else None
     s = statlines(season, model)
     ros = nba.rosters(season)
     keys: dict[str, list[int]] = {}
@@ -114,10 +132,13 @@ def document(season: int, model: dict, rosters: dict[int, dict] | None = None) -
             q = {**p, "team": t, "nba": i, "s": stats, "twoWay": bool(here and int(ros.supplemental_status[i] or 0) == 1),
                  **(acquired(ros.how_acquired[i]) if here else {"how": None, "on": None})}
             q.pop("zero")
+            if pub:
+                correct(q, pub)
             players.append(q)
     rules = json.loads(RULES.read_text())
     known = [p for p in players if p["pay"] is not None and not p["twoWay"]]
-    return {"season": season, "rules": rules if rules["season"] == season else None, "check": json.loads(CHECK.read_text()) if CHECK.exists() else None,
+    return {"season": season, "rules": rules if rules["season"] == season else None, "published": pub and {k: pub[k] for k in ("asOf", "source")},
+            "check": json.loads(CHECK.read_text()) if CHECK.exists() else None,
             "replacement": REPLACEMENT, "price": price(known, rules), "known": len(known), "players": players}
 
 
