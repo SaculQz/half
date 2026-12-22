@@ -1,0 +1,69 @@
+{
+ "season": 2027,
+ "cap": 164961000,
+ "tax": 200428000,
+ "apron1": 209015000,
+ "apron2": 221686000,
+ "expanded": 9096000,
+ "cushion": 250000,
+ "deadline": "2027-02-11T20:00:00Z",
+ "minSalary": 1400000,
+ "sources": [
+  {
+   "what": "Salary cap, tax and apron amounts for 2026-27",
+   "name": "NBA announcement, June 30, 2026"
+  },
+  {
+   "what": "Matching rules",
+   "name": "Fanspo trade rules",
+   "url": "https://fanspo.com/nba/trade-machine/rules"
+  },
+  {
+   "what": "Hard caps, as of July 10, 2026",
+   "name": "Hoops Rumors",
+   "url": "https://www.yardbarker.com/nba/articles/nba_teams_with_hard_caps_for_202627/s1_14822_44048142"
+  },
+  {
+   "what": "Players with special restrictions, as of December 15, 2026",
+   "name": "ESPN, Bobby Marks",
+   "url": "https://abc7news.com/post/nba-trade-deadline-every-player-can-cannot-dealt/20166139/"
+  }
+ ],
+ "hardCaps": {
+  "asOf": "2026-07-10",
+  "first": [
+   1,
+   2,
+   30,
+   4,
+   6,
+   8,
+   11,
+   12,
+   13,
+   29,
+   14,
+   15,
+   20,
+   22,
+   23,
+   24,
+   26,
+   27
+  ],
+  "second": [
+   21
+  ]
+ },
+ "notes": {
+  "asOf": "2026-12-15",
+  "players": {
+   "Damian Lillard": "has a no-trade clause and would have to agree",
+   "Stephen Curry": "signed an extension that rules out a trade for six months",
+   "Spencer Jones": "would have to agree, and cannot go to Oklahoma City",
+   "Moussa Cisse": "would have to agree, and cannot go to New York",
+   "Mason Plumlee": "cannot be traded until three months after he signed",
+   "Brandin Podziemski": "counts as $19.3M for the team receiving him"
+  }
+ }
+}

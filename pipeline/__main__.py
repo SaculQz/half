@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import backtest, bank, documents, gems, impact, official, simdata, sources
+from . import backtest, bank, contracts, documents, gems, impact, official, simdata, sources, tradecheck
 from .config import FIRST_SEASON, MODEL_DIR, RAW, ROOT, TRAIN_START, season_for
 from .features import build, fit_value_weights, matrix
 from .ledger import iso, new_rows, verify
@@ -204,6 +204,14 @@ def extras(args, season, games, fresh, now) -> dict:
         docs |= gems.documents(season, model, check)
         docs["pool"] = simdata.player_pool(season, model, 150, current=True)
         docs["teamyear"] = {"teams": simdata.team_year(season, model, live=True)}
+    if not args.offline and "pool" in docs:
+        try:
+            doc = contracts.document(season, model)
+            json.dumps(doc, allow_nan=False)
+            docs["trade"] = doc
+        except Exception as e:                               # the last good salaries stay up
+            log.warning("Trade Lab was not refreshed: %s", e)
+            print(f"::warning::Trade Lab was not refreshed: {str(e)[:200]}")
     return docs
 
 
@@ -212,6 +220,7 @@ def history(now):
     last = season_for(now.date()) - 1
     official.download_all(last)
     model = impact.fit(last)
+    tradecheck.run(model, last)
     (MODEL_DIR / "gemcheck.json").write_text(json.dumps(gems.history_check(model, 2015, last), indent=1))
     public = ROOT / "public" / "history"
     public.mkdir(parents=True, exist_ok=True)
