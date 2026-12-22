@@ -31,7 +31,7 @@ export function StatsTable({ teams, metrics }: { teams: Team[]; metrics: Metric[
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="Stats shown" value={view} onChange={change} options={[{ value: "ratings", label: "Ratings" }, { value: "box", label: "Per game" }]} />
+        {metrics.some((x) => x.key === "ppg") && <Segmented label="Stats shown" value={view} onChange={change} options={[{ value: "ratings", label: "Ratings" }, { value: "box", label: "Per game" }]} />}
         <p className="text-[15px] text-dim">Brighter blue is better. Tap a heading to sort.</p></div>
       <div className="overflow-x-auto rounded-2xl border border-line bg-panel">
         <table className="num whitespace-nowrap">
