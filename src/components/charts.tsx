@@ -17,7 +17,7 @@ function Tip({ active, payload, render }: { active?: boolean; payload?: readonly
   return <div className="num rounded-xl border border-rule bg-raised px-3.5 py-2.5 text-[15px] leading-snug shadow-xl">{render(payload[0].payload)}</div>;
 }
 const Frame = ({ label, height, children }: { label: string; height: number; children: ReactNode }) => (
-  <div role="img" aria-label={label}>
+  <div role="img" aria-label={label} className="overflow-hidden">
     <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 520, height }}>{children as any}</ResponsiveContainer>
   </div>
 );
