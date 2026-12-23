@@ -3,11 +3,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Game, LiveGame, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
-import { confidence, dayParts, etDate, longDay, ordinal, split, time } from "@/lib/format";
+import { confidence, dayParts, gameDay, longDay, ordinal, split, time } from "@/lib/format";
+import { isLive, statusText } from "@/lib/live";
+import { LiveBadge, Points, Updated } from "./live-bits";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
-import { Empty, Form, LiveDot, Outcome, statusColor } from "./ui";
-import { useLive } from "./use-live";
+import { Empty, Form, Outcome, statusColor } from "./ui";
+import { useLive, useNow } from "./use-live";
 
 type Teams = Record<number, Team>;
 
@@ -16,10 +18,11 @@ const headliner = (games: Game[], teams: Teams) =>
   games.length < 3 ? null : [...games].sort((a, b) => quality(b, teams) - quality(a, teams))[0];
 const quality = (g: Game, t: Teams) => (t[g.home].record.pct ?? 0) + (t[g.away].record.pct ?? 0);
 
-export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now: string }) {
+export function Slate({ games, teams, now: built }: { games: Game[]; teams: Teams; now: string }) {
   const dates = useMemo(() => [...new Set(games.map((g) => g.date))].sort(), [games]);
-  const today = etDate(new Date(now));
-  const [date, setDate] = useState(() => dates.find((d) => d >= today) ?? dates.at(-1) ?? "");
+  const now = useNow(built), today = gameDay(now);
+  const [picked, setDate] = useState<string | null>(null); // until someone picks a day, follow the calendar
+  const date = picked ?? dates.find((d) => d >= today) ?? dates.at(-1) ?? "";
   const shown = games.filter((g) => g.date === date);
   const live = useLive(date, shown.some((g) => !g.final) && date <= today);
   if (!dates.length) return <Empty title="No games scheduled">The next games appear here as soon as the league publishes them.</Empty>;
@@ -28,7 +31,7 @@ export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now:
   const inPlay = (g: Game) => Number(live.games[g.gameId]?.state === "in");
   const rest = shown.filter((g) => g !== top).sort((a, b) => inPlay(b) - inPlay(a)); // games in progress first
   const card = (g: Game, big = false) => (
-    <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} home={teams[g.home]} away={teams[g.away]} started={g.final || new Date(g.tip) <= new Date(now)} big={big} />
+    <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} fresh={!live.failed} home={teams[g.home]} away={teams[g.away]} started={g.final || Date.parse(g.tip) <= now} big={big} />
   );
   const heading = date === today ? "Today’s games" : longDay(date);
   return (
@@ -37,8 +40,7 @@ export function Slate({ games, teams, now }: { games: Game[]; teams: Teams; now:
       <div className="mt-6 mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
         <h1>{heading}</h1>
         <p className="text-[15px] text-dim">
-          {live.failed ? <span className="text-warn">Live scores are unavailable. Retrying every minute.</span>
-            : live.at ? <>Scores updated {time(live.at)}</> : `${shown.length} ${shown.length === 1 ? "game" : "games"}`}
+          {live.failed || live.asOf ? <Updated live={live} /> : `${shown.length} ${shown.length === 1 ? "game" : "games"}`}
         </p>
       </div>
       {top && <div className="mb-4">{card(top, true)}</div>}
@@ -80,7 +82,7 @@ function DateRail({ dates, value, today, counts, onChange }: { dates: string[]; 
   );
 }
 
-function GameCard({ game: g, live, home, away, started, big }: { game: Game; live?: LiveGame; home: Team; away: Team; started: boolean; big: boolean }) {
+function GameCard({ game: g, live, fresh, home, away, started, big }: { game: Game; live?: LiveGame; fresh: boolean; home: Team; away: Team; started: boolean; big: boolean }) {
   const c = matchColors(home, away);
   const state = g.final ? "post" : live?.state ?? "pre";
   const hs = g.final ? g.homeScore : live?.homeScore ?? null;
@@ -88,9 +90,9 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
   const p = g.homeProb;
   const odds = p === null ? null : split(p);
   const fav = p === null ? null : p >= 0.5 ? home : away;
-  const status = state === "post" ? "Final" : state === "in" ? live!.detail : started ? "Started" : time(g.tip);
+  const status = (live && statusText(live)) ?? (state === "post" ? "Final" : started ? (live ? "Starting soon" : "Started") : time(g.tip));
   const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
-  const label = `${away.name} at ${home.name}, ${status}${fav ? `, ${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
+  const label = `${away.name} at ${home.name}, ${status}${hs !== null && as !== null ? `, ${as} to ${hs}` : ""}${fav ? `, ${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
     <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${big ? "md:flex-row md:gap-6 md:text-left" : ""} ${big && end ? "md:flex-row-reverse md:text-right" : ""}`}>
@@ -120,8 +122,8 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
       <div className={big ? "p-4 sm:p-6" : "p-4"}>
         <div className="flex items-center justify-between gap-3 text-[15px]">
           <span className="flex items-center gap-2 font-semibold">
-            {state === "in" && <LiveDot />}
-            <span className={state === "in" ? "text-white" : ""}>{status}</span>
+            {!g.final && isLive(live) && <LiveBadge fresh={fresh} />}
+            <span className={`num whitespace-nowrap ${state === "in" ? "text-white" : ""}`}>{status}</span>
             {(g.tv || g.note) && <span className="hidden truncate font-normal text-soft sm:inline">{g.note || g.tv}</span>}
           </span>
           {big && <span className="rounded-full bg-night/60 px-3 py-1 text-[14px] font-semibold">Matchup of the day</span>}
@@ -130,8 +132,8 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
           {side(away, g.awayRecord, g.awayForm, false)}
           <div className="text-center">
             {hs !== null && as !== null ? (
-              <div className={`score flex items-center gap-2 ${big ? "text-4xl md:text-6xl" : "text-3xl"}`}>
-                <span className={as >= hs ? "" : "text-soft/70"}>{as}</span><span className="text-dim text-xl">–</span><span className={hs >= as ? "" : "text-soft/70"}>{hs}</span>
+              <div className={`score flex items-center gap-2 ${big ? "text-3xl min-[360px]:text-4xl md:text-6xl" : "text-2xl min-[400px]:text-3xl"}`}>
+                <span className={as >= hs ? "" : "text-soft/70"}><Points value={as} /></span><span className="text-dim text-xl">–</span><span className={hs >= as ? "" : "text-soft/70"}><Points value={hs} /></span>
               </div>
             ) : <div className={`score text-dim ${big ? "text-4xl md:text-5xl" : "text-2xl"}`}>at</div>}
             {g.h2h && g.h2h.home + g.h2h.away > 0 && (
@@ -147,7 +149,7 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
               <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
               <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
                 {state === "post" && hs !== null && as !== null
-                  ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick: {fav!.name}</Outcome>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
+                  ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick</Outcome><span className="block text-[13px] font-normal text-soft">{fav!.name}</span>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
                   : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{state === "in" ? "Pre-game pick" : confidence(p)}</span></>}
               </span>
               <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>

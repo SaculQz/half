@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseScoreboard } from "@/lib/live";
+import { shareMs } from "@/lib/live";
+import { createSource } from "@/lib/live-source";
 
-const URL_BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
+const read = createSource();
 
-/** Proxies one day's scoreboard. Every visitor shares one upstream request per 30 seconds. */
+/** One day's live scores. The CDN and this function each hold one answer for a few seconds, so any number of visitors costs one upstream request. */
 export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date") ?? "";
   const ms = Date.parse(`${date}T12:00:00Z`);
@@ -12,12 +13,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "date must be YYYY-MM-DD, within the past or next week" }, { status: 400 });
   }
   try {
-    const res = await fetch(`${URL_BASE}?dates=${date.replaceAll("-", "")}`, { next: { revalidate: 30 }, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`upstream ${res.status}`);
-    return NextResponse.json({ fetchedAt: new Date().toISOString(), games: parseScoreboard(await res.json()) },
-      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=30" } });
+    const doc = await read(date);
+    // No stale-while-revalidate: it hands out the old scores once more before fetching new ones.
+    const share = doc.stale ? 2 : shareMs(doc.nextMs) / 1000;
+    return NextResponse.json(doc, { headers: { "Cache-Control": "public, max-age=0, must-revalidate", "CDN-Cache-Control": `public, max-age=${share}` } });
   } catch (e) {
     console.error("live scores:", e instanceof Error ? e.message : e);
-    return NextResponse.json({ error: "Live scores are unavailable" }, { status: 502 });
+    return NextResponse.json({ error: "Live scores are unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }

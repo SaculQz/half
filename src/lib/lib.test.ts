@@ -28,7 +28,7 @@ test("scoreboard parsing tolerates junk", () => {
   assert.deepEqual(parseScoreboard({ events: [{ id: "1" }] }), []);
   const e = (state: string) => ({ events: [{ id: "7", status: { type: { state, shortDetail: "Q3 4:10" } }, competitions: [{ competitors: [
     { homeAway: "home", score: "88" }, { homeAway: "away", score: "0" }] }] }] });
-  assert.deepEqual(parseScoreboard(e("in"))[0], { gameId: 7, state: "in", detail: "Q3 4:10", homeScore: 88, awayScore: 0 });
+  assert.deepEqual(parseScoreboard(e("in"))[0], { gameId: 7, tip: null, phase: "live", state: "in", period: 0, clock: "", detail: "Q3 4:10", homeScore: 88, awayScore: 0 });
   assert.equal(parseScoreboard(e("pre"))[0].homeScore, null);
 });
 test("teams with the same colour are separated", () => {

@@ -67,8 +67,6 @@ export function Form({ games, size = "md", wrap = false }: { games: boolean[]; s
   );
 }
 
-export const LiveDot = () => <span aria-hidden className="live-dot inline-block h-2 w-2 rounded-full bg-live" />;
-
 export const Back = ({ href, children }: { href: string; children: ReactNode }) => (
   <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-night/60 px-4 py-2 text-[15px] font-semibold text-ink ring-1 ring-white/15 hover:bg-raised"><span aria-hidden>‹</span>{children}</Link>
 );

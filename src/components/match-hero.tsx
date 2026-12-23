@@ -3,16 +3,18 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Game, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
-import { confidence, longDay, ordinal, split, time } from "@/lib/format";
+import { confidence, gameDay, longDay, ordinal, split, time } from "@/lib/format";
+import { isLive, statusText } from "@/lib/live";
+import { LiveBadge, Points, Updated } from "./live-bits";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
-import { Back, Form, LiveDot, Outcome } from "./ui";
-import { useLive } from "./use-live";
+import { Back, Form, Outcome } from "./ui";
+import { useLive, useNow } from "./use-live";
 
-export function MatchHero({ game: g, home, away, now }: { game: Game; home: Team; away: Team; now: string }) {
+export function MatchHero({ game: g, home, away, now: built }: { game: Game; home: Team; away: Team; now: string }) {
   const c = matchColors(home, away);
-  const started = new Date(g.tip) <= new Date(now);
-  const live = useLive(g.date, started && !g.final).games[g.gameId];
+  const now = useNow(built), started = Date.parse(g.tip) <= now;
+  const feed = useLive(g.date, !g.final && g.date <= gameDay(now)), live = feed.games[g.gameId];
   const state = g.final ? "post" : live?.state ?? "pre";
   const hs = g.final ? g.homeScore : live?.homeScore ?? null;
   const as = g.final ? g.awayScore : live?.awayScore ?? null;
@@ -23,7 +25,7 @@ export function MatchHero({ game: g, home, away, now }: { game: Game; home: Team
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
     <div className={`relative flex min-w-0 flex-col items-center gap-2 text-center lg:gap-3 ${end ? "lg:items-end lg:text-right" : "lg:items-start lg:text-left"}`}>
-      <TeamLogo team={t} size={168} eager className="drop-shadow-[0_10px_24px_rgba(0,0,0,.45)] max-sm:!h-24 max-sm:!w-24 max-lg:sm:!h-36 max-lg:sm:!w-36" />
+      <TeamLogo team={t} size={168} eager className="drop-shadow-[0_10px_24px_rgba(0,0,0,.45)] max-sm:!h-24 max-sm:!w-24 max-[359px]:!h-16 max-[359px]:!w-16 max-lg:sm:!h-36 max-lg:sm:!w-36" />
       <Link href={`/teams/${t.slug}`} className="text-xl leading-none font-extrabold [font-stretch:114%] hover:underline sm:text-3xl lg:text-4xl"><span className="block text-[15px] font-semibold text-white/75 [font-stretch:100%] sm:text-lg">{t.city}</span>{t.name}</Link>
       <div className="num text-[15px] text-white/80">{record}<span className="hidden sm:inline">, {ordinal(t.record.seed)} in the {t.conference}</span></div>
       <Form games={form ?? t.form.slice(-5)} />
@@ -41,21 +43,22 @@ export function MatchHero({ game: g, home, away, now }: { game: Game; home: Team
         <h1 className="sr-only">{away.fullName} at {home.fullName}</h1>
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
           {side(away, g.awayRecord, g.awayForm, false)}
-          <div className="rounded-2xl bg-night/70 px-3 py-3 text-center sm:px-6 sm:py-5">
+          <div className="rounded-2xl bg-night/70 px-2.5 py-3 text-center sm:px-6 sm:py-5">
             {hs !== null && as !== null ? (<>
-              <div className="score flex items-center gap-2 text-3xl sm:gap-3 sm:text-6xl"><span className={as >= hs ? "" : "text-white/55"}>{as}</span><span className="text-xl text-white/50 sm:text-3xl">–</span><span className={hs >= as ? "" : "text-white/55"}>{hs}</span></div>
-              <div className="mt-2 flex items-center justify-center gap-2 text-[15px] font-semibold">{state === "in" && <LiveDot />}{state === "in" ? live!.detail : "Final"}</div>
-            </>) : <><div className="score text-2xl sm:text-4xl">{started ? "Started" : time(g.tip).replace(" ET", "")}</div>{!started && <div className="mt-1 text-[14px] text-white/70">Eastern time</div>}</>}
+              <div className="score flex items-center justify-center gap-1.5 text-2xl min-[400px]:text-3xl sm:gap-3 sm:text-6xl"><span className={as >= hs ? "" : "text-white/55"}><Points value={as} /></span><span className="text-xl text-white/50 sm:text-3xl">–</span><span className={hs >= as ? "" : "text-white/55"}><Points value={hs} /></span></div>
+              <div className="num mt-2 flex flex-col items-center justify-center gap-x-2 gap-y-1 text-[15px] sm:flex-row font-semibold">{!g.final && isLive(live) && <LiveBadge fresh={!feed.failed} />}<span className="whitespace-nowrap">{(live && statusText(live)) ?? "Final"}</span></div>
+            </>) : <><div className="score text-2xl sm:text-4xl">{(live && statusText(live)) ?? (started ? (live ? "Starting soon" : "Started") : time(g.tip).replace(" ET", ""))}</div>{!started && state === "pre" && <div className="mt-1 text-[14px] text-white/70">Eastern time</div>}</>}
           </div>
           {side(home, g.homeRecord, g.homeForm, true)}
         </div>
+        {(state !== "pre" || feed.failed) && (feed.asOf || feed.failed) && <p className="mt-4 text-center text-[13px] text-white/75"><Updated live={feed} /></p>}
         {p !== null ? (
           <div className="mt-7 rounded-2xl bg-night/70 p-4 sm:p-6">
             <div className="mb-3 flex items-end justify-between gap-3">
-              <span className={`score text-5xl sm:text-8xl ${fav === away ? "" : "text-white/55"}`}>{odds!.away}</span>
+              <span className={`score text-4xl min-[360px]:text-5xl sm:text-8xl ${fav === away ? "" : "text-white/55"}`}>{odds!.away}</span>
               <span className="pb-1 text-center leading-tight sm:pb-3"><span className="block text-lg font-bold sm:text-2xl">{confidence(p) === "Toss-up" ? "Toss-up" : `${fav!.name} to win`}</span>
                 <span className="text-[15px] text-white/75">{state === "post" && hs !== null && as !== null ? <Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "The pick was right" : "The pick was wrong"}</Outcome> : confidence(p) === "Toss-up" ? `Leaning ${fav!.name}` : state === "in" ? "Pre-game pick" : confidence(p)}</span></span>
-              <span className={`score text-5xl sm:text-8xl ${fav === home ? "" : "text-white/55"}`}>{odds!.home}</span>
+              <span className={`score text-4xl min-[360px]:text-5xl sm:text-8xl ${fav === home ? "" : "text-white/55"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={20} />
             {g.probKind === "simulated" && <p className="mt-3 text-center text-[14px] text-white/75">This is a backtest worked out afterwards from pre-game information. It was not recorded live.</p>}

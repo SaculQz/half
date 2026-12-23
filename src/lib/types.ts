@@ -85,6 +85,13 @@ export interface MetaDoc {
   generatedAt: string; season: number; dataThrough: string; modelVersion: string;
   injurySource: "espn-live" | "official-archive"; injuryReportAt: string | null; liveError: boolean;
 }
+/** What the provider says is happening right now. Nothing here is worked out or ticked forward by us. */
+export type Phase = "scheduled" | "live" | "halftime" | "endPeriod" | "delayed" | "suspended" | "final" | "postponed" | "canceled" | "other";
 export interface LiveGame {
-  gameId: number; state: "pre" | "in" | "post"; detail: string; homeScore: number | null; awayScore: number | null;
+  gameId: number; tip: string | null; phase: Phase;
+  /** "off" is a game that is not being played: postponed, canceled, or ended without a result. */
+  state: "pre" | "in" | "post" | "off";
+  period: number; clock: string; detail: string; homeScore: number | null; awayScore: number | null;
 }
+/** One day's scoreboard. `asOf` is when the provider produced it, not when we passed it on. `nextMs` is when to ask again; null means every game is over. */
+export interface LiveDoc { asOf: string; stale: boolean; nextMs: number | null; games: LiveGame[] }

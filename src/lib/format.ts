@@ -1,6 +1,7 @@
 const ET = "America/New_York";
 const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: ET, ...o });
 const timeF = f({ hour: "numeric", minute: "2-digit" });
+const clockF = f({ hour: "numeric", minute: "2-digit", second: "2-digit" });
 const dayF = f({ weekday: "short", month: "short", day: "numeric" });
 const longF = f({ weekday: "long", month: "long", day: "numeric" });
 const isoF = new Intl.DateTimeFormat("en-CA", { timeZone: ET, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -13,6 +14,9 @@ export const dayParts = (s: string) => {
   return { weekday: f({ weekday: "short" }).format(d), month: f({ month: "short" }).format(d), num: f({ day: "numeric" }).format(d) };
 };
 export const time = (iso: string) => `${timeF.format(new Date(iso))} ET`;
+export const clockTime = (iso: string) => `${clockF.format(new Date(iso))} ET`;
+/** The basketball day. Late games run past midnight, so a day lasts until 3 a.m. Eastern. */
+export const gameDay = (now: number) => etDate(new Date(now - 3 * 3_600_000));
 export const day = (s: string) => dayF.format(asDate(s));
 export const longDay = (s: string) => longF.format(asDate(s));
 export const stamp = (iso: string) => `${dayF.format(new Date(iso))}, ${time(iso)}`;

@@ -17,6 +17,8 @@ Those six are the tabs at the bottom of the screen (`src/components/nav.tsx`). T
 
 **The Simulator is switched off.** Its pages redirect home and its APIs answer 404, but all its code is still here and tested. To bring it back, set `SIMULATOR = true` in `src/lib/features.ts` and add a link to `/simulator`.
 
+**Live scores** come from ESPN's public scoreboard, which is free, undocumented and publishes no limits or push feed, so the site polls it. `src/lib/live-feed.ts` keeps one copy per browser tab for every page; `src/lib/live-source.ts` and the CDN keep one copy for all visitors. `nextPoll` in `src/lib/live.ts` sets the pace: 7 seconds during games, 15 seconds around tip-off, up to 5 minutes before that, and nothing once every game is over. Clocks are only ever shown as received. "Last updated" is ESPN's time, not ours. The browser polling counts towards Vercel's monthly request allowance (about 1,300 requests for each person watching a full game), so raise `LIVE_MS` if that runs short.
+
 - **Website**: Next.js, TypeScript, Tailwind CSS, Recharts
 - **Model and data jobs**: Python, logistic regression + XGBoost
 - **Storage**: Supabase, or plain JSON files if you skip it

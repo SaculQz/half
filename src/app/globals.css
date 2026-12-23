@@ -79,6 +79,8 @@
 .shake { animation: shake 420ms ease both; }
 .flip-in { animation: flip-in 420ms cubic-bezier(.2,.7,.2,1) both; transform-origin: top; }
 .confetti { position: fixed; top: -12px; z-index: 60; width: 10px; height: 15px; border-radius: 2px; pointer-events: none; animation: fall var(--t) cubic-bezier(.3,.3,.6,1) forwards; }
+@keyframes score-up { 0% { transform: translateY(.18em) scale(.96); color: var(--color-good); } 35% { transform: translateY(0) scale(1.1); color: var(--color-good); } 100% { transform: none; } }
+.score-up { animation: score-up 900ms cubic-bezier(.2,.7,.2,1); }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto; } }
 

@@ -1,33 +1,33 @@
 "use client";
-import { useEffect, useState } from "react";
-import type { LiveGame } from "@/lib/types";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import type { LiveDoc } from "@/lib/types";
+import { createFeed, EMPTY, type FeedState } from "@/lib/live-feed";
 
-const POLL_MS = 60_000;
-type State = { games: Record<number, LiveGame>; failed: boolean; at: string | null; date?: string };
-const EMPTY: State = { games: {}, failed: false, at: null };
+const feed = createFeed({
+  visible: () => !document.hidden,
+  get: async (date) => {
+    const res = await fetch(`/api/live?date=${date}`, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(String(res.status));
+    const doc = (await res.json()) as LiveDoc;
+    if (!Array.isArray(doc.games) || !doc.asOf) throw new Error("not a scoreboard");
+    return doc;
+  },
+});
+if (typeof window !== "undefined") {
+  document.addEventListener("visibilitychange", feed.wake);
+  window.addEventListener("online", feed.wake);
+  window.addEventListener("pageshow", feed.wake);
+}
 
-/** Polls live scores once a minute, only while `enabled` and only while the tab is visible. */
-export function useLive(date: string, enabled: boolean): State {
-  const [state, setState] = useState<State>(EMPTY);
-  useEffect(() => {
-    if (!enabled) return;
-    let stop = false;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch(`/api/live?date=${date}`);
-        if (!res.ok) throw new Error(String(res.status));
-        const doc = (await res.json()) as { games: LiveGame[]; fetchedAt: string };
-        if (!stop) setState({ games: Object.fromEntries(doc.games.map((g) => [g.gameId, g])), failed: false, at: doc.fetchedAt, date });
-      } catch {
-        if (!stop) setState((s) => ({ ...(s.date === date ? s : EMPTY), failed: true, date }));
-      }
-    };
-    load();
-    const t = setInterval(load, POLL_MS);
-    document.addEventListener("visibilitychange", load);
-    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", load); };
-  }, [date, enabled]);
-  // Never show one day's scores, or its error, on another day.
-  return enabled && state.date === date ? state : EMPTY;
+/** Live scores for one day, shared by every page in the tab. Asks only while something on screen needs them. */
+export function useLive(date: string, enabled: boolean): FeedState {
+  const listen = useCallback((ear: () => void) => (enabled ? feed.listen(date, ear) : () => {}), [date, enabled]);
+  return useSyncExternalStore(listen, () => (enabled ? feed.read(date) : EMPTY), () => EMPTY);
+}
+
+/** The time, starting from the one the page was built with so the first draw matches. Pages are cached, so that one can be minutes old. */
+export function useNow(built: string): number {
+  const [now, setNow] = useState(() => Date.parse(built));
+  useEffect(() => { const f = () => setNow(Date.now()); f(); const t = setInterval(f, 15_000); return () => clearInterval(t); }, []);
+  return now;
 }
