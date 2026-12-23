@@ -1,13 +1,14 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { matchColors } from "@/lib/color";
 import { day, gameDay } from "@/lib/format";
 import { isLive } from "@/lib/live";
 import type { Run, Side, TeamLine, Tracker, TrackerPlayer } from "@/lib/tracker-types";
 import type { Game, Team } from "@/lib/types";
-import { Updated } from "./live-bits";
-import { ProCard, ProTag, useMe } from "./me";
+import { Share, Updated } from "./live-bits";
+import { LockedTracker } from "./locked";
+import { ProTag, useMe } from "./me";
 import { SectionTabs } from "./section-tabs";
 import { TeamLogo } from "./team-logo";
 import { Panel, Section, Segmented } from "./ui";
@@ -71,6 +72,9 @@ function Body({ d, ctx, through }: { d: Tracker; ctx: Ctx; through: string }) {
   const rest: [string, (t: TeamLine) => number | null][] = [["Points in the paint", (t) => t.paint], ["Fast break points", (t) => t.fast], ["Points off turnovers", (t) => t.offTov], ["Rebounds", (t) => t.reb], ["Offensive rebounds", (t) => t.orb], ["Assists", (t) => t.ast], ["Turnovers", (t) => t.tov], ["Steals", (t) => t.stl], ["Blocks", (t) => t.blk], ["Biggest lead", (t) => t.lead]];
   return (
     <div className="space-y-4">
+      {d.share && <Panel className="p-4 sm:p-6"><h3 className="text-lg">{over ? "Scoring share" : "Live scoring share"}</h3><p className="mt-1 text-[15px] text-dim">Each side&rsquo;s part of all the points. It describes the score and is not a chance of winning.</p>
+        <div className="mt-3 mb-2 flex items-end justify-between"><span className={`score text-4xl sm:text-6xl ${d.share.away >= d.share.home ? "" : "text-soft/70"}`}><Share value={d.share.away} /></span><span className={`score text-4xl sm:text-6xl ${d.share.home >= d.share.away ? "" : "text-soft/70"}`}><Share value={d.share.home} /></span></div>
+        <div aria-hidden className="flex h-3 gap-1"><span className="rounded-full transition-[width] duration-500" style={{ width: `${d.share.away}%`, background: color.away }} /><span className="rounded-full transition-[width] duration-500" style={{ width: `${d.share.home}%`, background: color.home }} /></div></Panel>}
       {d.summary.length > 0 && <Panel className="p-4 sm:p-6"><h3 className="text-lg">{over ? "The game in short" : "The story so far"}</h3><ul className="mt-2 space-y-1.5 text-soft">{d.summary.map((s, i) => <li key={i} className={i ? "" : "text-lg font-bold text-ink"}>{s}</li>)}</ul></Panel>}
       {over && (d.win ? <Panel className="p-4 sm:p-6"><h3 className="text-lg">Win probability, play by play</h3><p className="mt-1 text-[15px] text-dim">ESPN&rsquo;s estimate after each play, not our pre-game pick and not scoring share. The {home.name} are at the top, the {away.name} at the bottom.</p><div className="mt-3"><WinChart points={d.win} {...two} /></div></Panel>
         : <p className="rounded-2xl border border-line bg-panel p-4 text-soft">There is no win probability graph for this game yet, because ESPN&rsquo;s play-by-play estimates are missing or incomplete.</p>)}
@@ -107,7 +111,7 @@ export function LiveTracker({ game: g, home, away, through, now }: { game: Game;
     <Section id="tracker" title={stage === "live" ? "Live Game Tracker" : "Game tracker"} note={<><ProTag /> {d?.ready && stage === "live" ? <span className="num">Statistics through {d.phase === "halftime" ? "halftime" : q}. </span> : ""}<Updated live={{ games: {}, asOf: t.asOf, failed: t.failed }} /></>}>
       <div className="space-y-4">
         {line && <Quarters line={line} home={home} away={away} />}
-        {!ready ? <div className="skeleton h-64" /> : !me.pro ? <ProCard what="Live Game Tracker">Live shooting, momentum and scoring runs, offense and defense against season averages, every player&rsquo;s night, and win probability graphs after the final buzzer. Scores and clocks stay free.</ProCard>
+        {!ready ? <div className="skeleton h-64" /> : !me.pro ? <div style={{ "--a": c.away, "--h": c.home } as CSSProperties}><LockedTracker tall>Live percentages, momentum graphs, scoring runs, shooting and every player, updated as the game goes</LockedTracker></div>
           : d?.ready ? <Body d={d} ctx={ctx} through={through} />
           : d ? <p className="rounded-2xl border border-line bg-panel p-5 text-soft">The game has started, but its statistics have not arrived yet. They will appear here by themselves.</p>
           : t.failed ? <p className="rounded-2xl border border-line bg-panel p-5 text-soft">The statistics could not be loaded. Trying again.</p> : <div className="space-y-4" role="status" aria-label="Loading"><div className="skeleton h-32" /><div className="skeleton h-72" /></div>}

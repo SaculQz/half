@@ -15,7 +15,7 @@ export interface TeamSeason { ortg: number | null; drtg: number | null; efg: num
 export interface Tracker {
   asOf: string; stale: boolean; nextMs: number | null; ready: boolean; phase: "scheduled" | "live" | "halftime" | "endPeriod" | "final";
   /** Of the last play in the provider's log. */ period: number; clock: string; /** The play log agrees with the score. */ inStep?: boolean;
-  home: TeamLine | null; away: TeamLine | null; season: Record<Side, TeamSeason>; possessions: number | null; line: [number[], number[]];
+  home: TeamLine | null; away: TeamLine | null; season: Record<Side, TeamSeason>; possessions: number | null; /** Each side's part of all points. Not a win chance. */ share: { home: number; away: number } | null; line: [number[], number[]];
   momentum: { minutes: number; home: number; away: number } | null; flow: { t: number; m: number; h: number; a: number }[];
   run: Run | null; runs: Run[]; leadChanges: number; players: TrackerPlayer[]; win: { t: number; p: number }[] | null; summary: string[];
 }

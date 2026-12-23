@@ -16,7 +16,12 @@ export function MeProvider({ children }: { children: ReactNode }) {
     try { const r = await fetch("/api/me", { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* offline: carry on as a guest */ } finally { setReady(true); }
   }, []);
   useEffect(() => { void refresh(); try { document.documentElement.classList.toggle("calm", localStorage.getItem("halfcourt-calm-1") === "1"); } catch { /* storage is blocked */ } }, [refresh]);
-  return <Ctx.Provider value={{ me, ready, refresh }}>{children}</Ctx.Provider>;
+  // ?as=free shows the site as a free member sees it, for this tab. It can only take access away; the server still decides what anyone gets.
+  const [free, setFree] = useState(false);
+  useEffect(() => { try { const as = new URLSearchParams(location.search).get("as"); if (as === "free") sessionStorage.setItem("halfcourt-as-free", "1"); setFree(sessionStorage.getItem("halfcourt-as-free") === "1"); } catch { /* storage is blocked */ } }, []);
+  const seen = free ? { ...me, pro: false, proOpen: false, limits: DEFAULTS.free } : me;
+  const stop = () => { try { sessionStorage.removeItem("halfcourt-as-free"); } catch { /* storage is blocked */ } location.assign(location.pathname); };
+  return <Ctx.Provider value={{ me: seen, ready, refresh }}>{children}{free && <p className="fixed top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-warn py-1.5 pr-1.5 pl-4 text-[14px] font-bold whitespace-nowrap text-[#050817] shadow-xl lg:top-20">Viewing as a free member<button type="button" onClick={stop} className="rounded-full bg-[#050817] px-3 py-1 text-white">Stop</button></p>}</Ctx.Provider>;
 }
 
 export const ProTag = () => <span className="rounded-md bg-gradient-to-r from-blue to-violet px-1.5 py-0.5 align-middle text-[12px] font-extrabold text-[#050817]">Pro</span>;

@@ -1,3 +1,4 @@
+import { scoringShare } from "./live.ts";
 import type { Side, TeamLine, Tracker, TrackerPlayer, Run } from "./tracker-types.ts";
 
 /** What we know about a player's season, from our own data. */
@@ -110,7 +111,7 @@ export function buildTracker(doc: any, known: Known, asOf: string): Tracker {
   const done = state === "post" && (type.completed === true || name === "STATUS_FINAL"), phase = done ? "final" : name === "STATUS_HALFTIME" ? "halftime" : name === "STATUS_END_PERIOD" ? "endPeriod" : state === "in" ? "live" : "scheduled";
   const plays: any[] = ordered(Array.isArray(doc.plays) ? doc.plays : []), lastPlay = plays.at(-1);
   const settled = Date.parse(asOf) - Date.parse(String(lastPlay?.wallclock ?? "")) > 45 * 60_000;
-  const base: Omit<Tracker, "summary"> = { asOf, stale: false, nextMs: 30_000, ready: false, phase, period: Number(lastPlay?.period?.number) || 0, clock: String(lastPlay?.clock?.displayValue ?? ""), home: null, away: null, season: known.season, possessions: null, line: [[], []], momentum: null, flow: [], run: null, runs: [], leadChanges: 0, players: [], win: null };
+  const base: Omit<Tracker, "summary"> = { asOf, stale: false, nextMs: 30_000, ready: false, phase, period: Number(lastPlay?.period?.number) || 0, clock: String(lastPlay?.clock?.displayValue ?? ""), home: null, away: null, season: known.season, possessions: null, share: null, line: [[], []], momentum: null, flow: [], run: null, runs: [], leadChanges: 0, players: [], win: null };
   if (state !== "in" && !done) return { ...base, nextMs: state === "post" ? null : 30_000, summary: [] };
   const hp = num(c("home").score), ap = num(c("away").score), box = (s: Side) => doc.boxscore?.teams?.find((t: any) => Number(t?.team?.id) === known[s].id)?.statistics ?? [];
   const home = hp === null ? null : teamLine(box("home"), hp), away = ap === null ? null : teamLine(box("away"), ap);
@@ -131,7 +132,7 @@ export function buildTracker(doc: any, known: Known, asOf: string): Tracker {
   const line = (s: Side): number[] => (c(s).linescores ?? []).map((l: any) => Number(l?.value ?? l?.displayValue)).filter(Number.isFinite);
   const win = done && home.points !== away.points ? winProbability(doc, plays, home.points > away.points) : null;
   const t: Omit<Tracker, "summary"> = {
-    ...live, ready: true, home, away, possessions: poss, line: [line("away"), line("home")], momentum, inStep,
+    ...live, ready: true, home, away, possessions: poss, share: scoringShare(home.points, away.points), line: [line("away"), line("home")], momentum, inStep,
     flow: xs.map((s) => ({ t: Math.round(s.t * 100) / 100, m: s.home - s.away, h: s.home, a: s.away })), run: !done && runs.length && !runs.at(-1)!.closed ? runs.at(-1)! : null,
     runs: runs.filter((r) => r.points >= 6).sort((p, q) => q.points - p.points).slice(0, 4), leadChanges: changes, players, win,
     // A finished game is asked for again until its last play and graph have arrived, or 45 minutes have passed.

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { LiveDoc } from "@/lib/types";
+import type { Performance, PerformanceDoc } from "@/lib/performance";
 import type { Tracker } from "@/lib/tracker-types";
 import { createFeed, createPoller, EMPTY, type FeedState } from "@/lib/live-feed";
 
@@ -24,7 +25,22 @@ const tracker = createPoller<Tracker, TrackerState>({
     return (await res.json()) as Tracker;
   },
 }, NOTHING, (data) => ({ data, asOf: data.asOf, failed: data.stale }));
-if (typeof window !== "undefined") for (const f of [feed, tracker]) {
+export interface PerformanceState { games: Record<number, Performance>; asOf: string | null; failed: boolean }
+const IDLE: PerformanceState = { games: {}, asOf: null, failed: false };
+const performance = createPoller<PerformanceDoc, PerformanceState>({
+  visible: () => !document.hidden,
+  get: async (date) => {
+    const res = await fetch(`/api/tracker/day/${date}`, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as PerformanceDoc;
+  },
+}, IDLE, (d) => ({ games: Object.fromEntries(d.games.map((g) => [g.gameId, g])), asOf: d.asOf, failed: d.stale }));
+/** Live performance percentages for a day. Members only: nothing is asked for otherwise. */
+export function usePerformance(date: string, enabled: boolean): PerformanceState {
+  const listen = useCallback((ear: () => void) => (enabled ? performance.listen(date, ear) : () => {}), [date, enabled]);
+  return useSyncExternalStore(listen, () => (enabled ? performance.read(date) : IDLE), () => IDLE);
+}
+if (typeof window !== "undefined") for (const f of [feed, tracker, performance]) {
   document.addEventListener("visibilitychange", f.wake);
   window.addEventListener("online", f.wake);
   window.addEventListener("pageshow", f.wake);

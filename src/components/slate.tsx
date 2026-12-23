@@ -2,15 +2,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Game, LiveGame, Team } from "@/lib/types";
+import type { Performance } from "@/lib/performance";
 import { matchColors } from "@/lib/color";
 import { clockTime, confidence, dayParts, gameDay, longDay, ordinal, split, time } from "@/lib/format";
-import { isLive, scoringShare, statusText } from "@/lib/live";
+import { isLive, statusText } from "@/lib/live";
 import { LiveBadge, Points, Share, Updated } from "./live-bits";
 import { ProbBar } from "./prob-bar";
-import { ProTag } from "./me";
+import { ProTag, useMe } from "./me";
+import { LockedTracker } from "./locked";
 import { TeamLogo } from "./team-logo";
 import { Empty, Form, Outcome, statusColor } from "./ui";
-import { useLive, useNow } from "./use-live";
+import { useLive, useNow, usePerformance } from "./use-live";
 
 type Teams = Record<number, Team>;
 
@@ -26,13 +28,14 @@ export function Slate({ games, teams, now: built }: { games: Game[]; teams: Team
   const date = picked ?? dates.find((d) => d >= today) ?? dates.at(-1) ?? "";
   const shown = games.filter((g) => g.date === date);
   const live = useLive(date, shown.some((g) => !g.final) && date <= today);
+  const { me, ready } = useMe(), perf = usePerformance(date, ready && me.pro && shown.some((g) => !g.final && isLive(live.games[g.gameId])));
   if (!dates.length) return <Empty title="No games scheduled">The next games appear here as soon as the league publishes them.</Empty>;
 
   const top = headliner(shown, teams);
   const inPlay = (g: Game) => Number(live.games[g.gameId]?.state === "in");
   const rest = shown.filter((g) => g !== top).sort((a, b) => inPlay(b) - inPlay(a)); // games in progress first
   const card = (g: Game, big = false) => (
-    <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} fresh={!live.failed} asOf={live.asOf} home={teams[g.home]} away={teams[g.away]} started={g.final || Date.parse(g.tip) <= now} big={big} />
+    <GameCard key={g.gameId} game={g} live={live.games[g.gameId]} fresh={!live.failed} perf={perf.games[g.gameId]} perfAt={perf.asOf} pro={ready ? me.pro : null} home={teams[g.home]} away={teams[g.away]} started={g.final || Date.parse(g.tip) <= now} big={big} />
   );
   const heading = date === today ? "Today’s games" : longDay(date);
   return (
@@ -83,7 +86,7 @@ function DateRail({ dates, value, today, counts, onChange }: { dates: string[]; 
   );
 }
 
-function GameCard({ game: g, live, fresh, asOf, home, away, started, big }: { game: Game; live?: LiveGame; fresh: boolean; asOf: string | null; home: Team; away: Team; started: boolean; big: boolean }) {
+function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started, big }: { game: Game; live?: LiveGame; fresh: boolean; perf?: Performance; perfAt: string | null; /** Null until we know. */ pro: boolean | null; home: Team; away: Team; started: boolean; big: boolean }) {
   const c = matchColors(home, away);
   const state = g.final ? "post" : live?.state ?? "pre";
   const hs = g.final ? g.homeScore : live?.homeScore ?? null;
@@ -92,9 +95,9 @@ function GameCard({ game: g, live, fresh, asOf, home, away, started, big }: { ga
   const odds = p === null ? null : split(p);
   const fav = p === null ? null : p >= 0.5 ? home : away;
   const status = (live && statusText(live)) ?? (state === "post" ? "Final" : started ? (live ? "Starting soon" : "Started") : time(g.tip));
-  const playing = !g.final && isLive(live), share = playing ? scoringShare(hs, as) : null;
+  const playing = !g.final && isLive(live);
   const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
-  const label = `${away.name} at ${home.name}, ${status}${hs !== null && as !== null ? `, ${as} to ${hs}` : ""}${share ? `, scoring share ${away.name} ${share.away}%, ${home.name} ${share.home}%` : ""}${fav ? `, ${playing ? "pre-game pick " : ""}${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
+  const label = `${away.name} at ${home.name}, ${status}${hs !== null && as !== null ? `, ${as} to ${hs}` : ""}${fav ? `, ${playing ? "pregame prediction " : ""}${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
     <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${big ? "md:flex-row md:gap-6 md:text-left" : ""} ${big && end ? "md:flex-row-reverse md:text-right" : ""}`}>
@@ -120,7 +123,8 @@ function GameCard({ game: g, live, fresh, asOf, home, away, started, big }: { ga
   };
 
   return (
-    <Link href={`/games/${g.gameId}`} aria-label={label} style={vars} className="card duel group relative block overflow-hidden rounded-2xl border border-line">
+    <article style={vars} className="card duel group relative overflow-hidden rounded-2xl border border-line">
+      <Link href={`/games/${g.gameId}`} aria-label={label} className="absolute inset-0 z-[1] rounded-2xl" />
       <div className={big ? "p-4 sm:p-6" : "p-4"}>
         <div className="flex items-center justify-between gap-3 text-[15px]">
           <span className="flex items-center gap-2 font-semibold">
@@ -145,36 +149,43 @@ function GameCard({ game: g, live, fresh, asOf, home, away, started, big }: { ga
           </div>
           {side(home, g.homeRecord, g.homeForm, true)}
         </div>
-        {playing ? (
+        {p !== null ? (
           <div className="mt-4">
+            {playing && <p className="mb-1 flex items-baseline justify-between gap-3 text-[14px] font-bold"><span>Pregame win probability</span><span className="shrink-0 font-normal text-soft max-[359px]:hidden">Set before tip-off</span></p>}
             <div className="mb-2 flex items-end justify-between gap-2">
-              <span className={`score ${big ? "text-3xl md:text-6xl" : "text-[1.625rem] min-[400px]:text-3xl"} ${!share || share.away >= share.home ? "" : "text-soft/70"}`}><Share value={share?.away ?? null} /></span>
-              <span className="pb-0.5 text-center text-[15px] leading-tight font-semibold whitespace-nowrap">Scoring share<span className="block text-[13px] font-normal text-soft">{share ? "of all points" : "from the first basket"}</span></span>
-              <span className={`score ${big ? "text-3xl md:text-6xl" : "text-[1.625rem] min-[400px]:text-3xl"} ${!share || share.home >= share.away ? "" : "text-soft/70"}`}><Share value={share?.home ?? null} /></span>
-            </div>
-            <ProbBar homeProb={share ? share.home / 100 : 0.5} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
-            <p className="num mt-2.5 flex flex-wrap justify-between gap-x-4 gap-y-0.5 text-[13px] text-soft"><span>{fav ? `Pre-game pick: ${fav.name}, ${fav === home ? odds!.home : odds!.away} to win` : "No pre-game pick"}</span>{asOf && <span>Updated {clockTime(asOf)}</span>}</p>
-            <p className="mt-3 flex items-center justify-between rounded-xl bg-night/55 px-3.5 py-2.5 text-[15px] font-bold"><span>Live Game Tracker <ProTag /></span><span aria-hidden className="text-xl leading-none text-soft">›</span></p>
-          </div>
-        ) : p !== null ? (
-          <div className="mt-4">
-            <div className="mb-2 flex items-end justify-between gap-2">
-              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
+              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
               <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
                 {state === "post" && hs !== null && as !== null
                   ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick</Outcome><span className="block text-[13px] font-normal text-soft">{fav!.name}</span>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
-                  : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{state === "in" ? "Pre-game pick" : confidence(p)}</span></>}
+                  : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{confidence(p)}</span></>}
               </span>
-              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
+              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
           </div>
         ) : <p className="mt-4 rounded-lg bg-night/50 px-3 py-2.5 text-center text-[14px] text-soft">This game started before a forecast was recorded</p>}
+        {playing && <LiveSection perf={perf} at={perfAt} pro={pro} home={home} away={away} color={c} />}
         {state === "pre" && home.ranks.ortg && away.ranks.ortg && (
           <dl className="num mt-3 grid gap-1 rounded-xl bg-night/45 px-3 py-2 text-[14px]">{([["Offense", "ortg"], ["Defense", "drtg"]] as const).map(([k, m]) => (
             <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center"><dd className={away.ranks[m] < home.ranks[m] ? "font-bold" : "text-soft"}>{ordinal(away.ranks[m])}</dd><dt className="text-dim">{k} rank</dt><dd className={`text-right ${home.ranks[m] < away.ranks[m] ? "font-bold" : "text-soft"}`}>{ordinal(home.ranks[m])}</dd></div>))}</dl>)}
         {g.injuries && <div className="mt-3 grid grid-cols-2 gap-4">{injuries(away, false)}{injuries(home, true)}</div>}
       </div>
-    </Link>
+    </article>
+  );
+}
+
+/** Under the prediction while a game is on. Members get live percentages; everyone else gets a locked preview with nothing real in it. */
+function LiveSection({ perf, at, pro, home, away, color }: { perf?: Performance; at: string | null; pro: boolean | null; home: Team; away: Team; color: { home: string; away: string } }) {
+  if (pro === null) return <div className="skeleton mt-4 h-44 !rounded-2xl" />;
+  if (!pro) return <div className="relative mt-4"><p className="mb-2 font-extrabold">Live Game Tracker <ProTag /></p><LockedTracker>Live percentages, momentum and every player</LockedTracker></div>;
+  const s = perf?.share ?? null, rows = ([["Field goals", "fg"], ["Threes", "three"]] as const).filter(([, k]) => perf?.home && perf.away && perf.home[k] !== null && perf.away[k] !== null);
+  return (
+    <div className="mt-4 rounded-2xl border border-white/12 bg-night/60 p-3.5 sm:p-4">
+      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="font-extrabold">Live Game Tracker <ProTag /></span>{at && <span className="num text-[13px] text-soft">Updated {clockTime(at)}</span>}</p>
+      <div className="mt-3 mb-1.5 flex items-end justify-between gap-2"><span className={`score text-2xl ${s && s.away < s.home ? "text-soft/75" : ""}`}><Share value={s?.away ?? null} /></span><span className="text-center text-[14px] leading-tight font-semibold">Scoring share<span className="block text-[12px] font-normal text-soft">part of all points, not a win chance</span></span><span className={`score text-2xl ${s && s.home < s.away ? "text-soft/75" : ""}`}><Share value={s?.home ?? null} /></span></div>
+      <div aria-hidden className="flex h-2 gap-1"><span className="rounded-full transition-[width] duration-500" style={{ width: `${s?.away ?? 50}%`, background: color.away, opacity: s ? 1 : 0.4 }} /><span className="rounded-full transition-[width] duration-500" style={{ width: `${s?.home ?? 50}%`, background: color.home, opacity: s ? 1 : 0.4 }} /></div>
+      {rows.length > 0 && <dl className="num mt-3 grid gap-1 text-[14px]">{rows.map(([k, f]) => { const a = perf!.away![f]!, h = perf!.home![f]!; return <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center"><dd className={a >= h ? "font-bold" : "text-soft"}><Share value={a} /></dd><dt className="text-dim">{k}</dt><dd className={`text-right ${h >= a ? "font-bold" : "text-soft"}`}><Share value={h} /></dd></div>; })}</dl>}
+      <p className="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 text-[15px] font-bold"><span>Momentum graph, runs and players</span><span aria-hidden className="text-xl leading-none text-soft">›</span></p>
+    </div>
   );
 }

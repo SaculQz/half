@@ -7,7 +7,7 @@ import { ProTag, useMe } from "../me";
 import { call } from "../play/store";
 import { Section, Segmented } from "../ui";
 
-const PRO = ["Live Game Tracker: shooting, runs and every player as it happens", "Unlimited practice games", "Every past daily challenge", "Survival mode and custom quizzes", "Advanced matchup analysis before every game", "Full player percentiles and three-way comparisons", "Hidden Gems scouting reports to download", "Unlimited saved comparisons"];
+const PRO = ["Live Game Tracker: live percentages, momentum graphs and every player", "Unlimited practice games", "Every past daily challenge", "Survival mode and custom quizzes", "Advanced matchup analysis before every game", "Full player percentiles and three-way comparisons", "Hidden Gems scouting reports to download", "Unlimited saved comparisons"];
 const FREE = ["Every matchup and win chance", "Live scores and game clocks", "Standings and team pages", "Six daily games, streaks and badges", "The Hidden Gems list and written reports"];
 const cell = (x: Cell) => (x === true ? <span className="text-xl font-extrabold text-good" role="img" aria-label="Included">✓</span> : x === false ? <span className="text-dim" role="img" aria-label="Not included">–</span> : x);
 
