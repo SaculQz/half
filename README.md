@@ -124,7 +124,7 @@ Checked December 2026. Confirm on each provider's pricing page.
 |---|---|---|---|
 | Schedule, results, box scores since 2009-10 | [SportsDataverse](https://github.com/sportsdataverse/sportsdataverse-data) archive of ESPN data | Daily, overnight | Volunteer-run. If it is late, the site runs on older results and says so |
 | Official injury reports since December 2018 | SportsDataverse archive of the NBA's reports | Daily | Same. Used for training and backtests |
-| Current injuries, time changes, live scores | ESPN public JSON | Each update; live scores every minute | Undocumented, no guarantee. If it fails, forecasts fall back to the official archive and live scores show a notice |
+| Current injuries, time changes, live scores | ESPN public JSON | Each update; live scores every 7 seconds during games | Undocumented, no guarantee. If it fails, forecasts fall back to the official archive and live scores show a notice |
 
 | Rosters, this season's salaries | ESPN public JSON, corrected by `pipeline/salaries.json` (figures ESPN published on December 15, 2026) | Each update | The feed still carries some of last summer's deals. A player signed after December 15 has no salary until the file is updated |
 | Cap figures, matching rules, hard caps, exceptions | `pipeline/caprules.json`, with sources and dates | By hand, each July and before the deadline | Hard caps as of July 10, trade exceptions as of December 15 |

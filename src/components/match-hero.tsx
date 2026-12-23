@@ -25,7 +25,7 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
     <div className={`relative flex min-w-0 flex-col items-center gap-2 text-center lg:gap-3 ${end ? "lg:items-end lg:text-right" : "lg:items-start lg:text-left"}`}>
-      <TeamLogo team={t} size={168} eager className="drop-shadow-[0_10px_24px_rgba(0,0,0,.45)] max-sm:!h-24 max-sm:!w-24 max-[359px]:!h-16 max-[359px]:!w-16 max-lg:sm:!h-36 max-lg:sm:!w-36" />
+      <TeamLogo team={t} size={168} eager className="drop-shadow-[0_10px_24px_rgba(0,0,0,.45)] max-sm:!h-24 max-sm:!w-24 max-sm:max-[359px]:!h-16 max-sm:max-[359px]:!w-16 max-lg:sm:!h-36 max-lg:sm:!w-36" />
       <Link href={`/teams/${t.slug}`} className="text-xl leading-none font-extrabold [font-stretch:114%] hover:underline sm:text-3xl lg:text-4xl"><span className="block text-[15px] font-semibold text-white/75 [font-stretch:100%] sm:text-lg">{t.city}</span>{t.name}</Link>
       <div className="num text-[15px] text-white/80">{record}<span className="hidden sm:inline">, {ordinal(t.record.seed)} in the {t.conference}</span></div>
       <Form games={form ?? t.form.slice(-5)} />
