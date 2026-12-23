@@ -18,9 +18,9 @@ export function MembershipPage() {
   const when = m && new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date(m.until));
   return (
     <div className="space-y-10">
-      <section className="rounded-3xl border border-white/12 p-6 sm:p-8" style={{ background: live || me.proOpen ? "linear-gradient(120deg,#17337f,#43258f 60%,#7d1a66)" : "linear-gradient(120deg,#171b3d,#11142c)" }}>
-        <p className="text-white/85">Your plan</p><h2 className="mt-1 !text-4xl">{live ? "Pro" : me.proOpen ? "Pro, open to everyone" : "Free"}</h2>
-        <p className="num mt-3 max-w-2xl text-lg text-white/90">{me.proOpen && !live ? "Every Pro feature is unlocked while the site is being built. There is nothing to buy and nothing to cancel."
+      <section className="rounded-3xl border border-white/12 p-6 sm:p-8" style={{ background: live ? "linear-gradient(120deg,#17337f,#43258f 60%,#7d1a66)" : "linear-gradient(120deg,#171b3d,#11142c)" }}>
+        <p className="text-white/85">Your plan</p><h2 className="mt-1 !text-4xl">{live ? "Pro" : "Free"}</h2>
+        <p className="num mt-3 max-w-2xl text-lg text-white/90">{me.proOpen && !live ? "Pro is not on sale yet. For now the Live Game Tracker, matchup analysis and Gems tools are open to you anyway. The extra games are for Pro members."
           : !live ? (m?.status === "expired" ? `Your membership ended on ${when}. Your saved items are still here.` : "You have everything in the Free plan.")
           : !m ? "Pro was added to your account by hand. It does not renew or cost anything."
           : m.status === "past_due" ? `Your last payment did not go through. Pro stays on for three days after ${when} while it is tried again.`

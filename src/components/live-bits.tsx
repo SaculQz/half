@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { clockTime } from "@/lib/format";
 import type { FeedState } from "@/lib/live-feed";
+import { Clock } from "./tip";
 
 /** Pulses while scores are arriving. If they stop, the pulse stops too. */
 export const LiveBadge = ({ fresh = true }: { fresh?: boolean }) => (
@@ -20,6 +20,6 @@ export const Share = ({ value }: { value: number | null }) => <span key={value ?
 
 /** When the scores on screen were current, by the provider's clock. */
 export function Updated({ live, className = "" }: { live: FeedState; className?: string }) {
-  if (live.failed) return <span role="status" className={`text-warn ${className}`}>{live.asOf ? `Reconnecting. Last updated ${clockTime(live.asOf)}` : "Live scores are unavailable. Trying again."}</span>;
-  return live.asOf ? <span className={`num ${className}`}>Last updated {clockTime(live.asOf)}</span> : null;
+  if (live.failed) return <span role="status" className={`text-warn ${className}`}>{live.asOf ? <>Reconnecting. Last updated <Clock iso={live.asOf} /></> : "Live scores are unavailable. Trying again."}</span>;
+  return live.asOf ? <span className={`num ${className}`}>Last updated <Clock iso={live.asOf} /></span> : null;
 }

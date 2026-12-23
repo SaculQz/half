@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { Game, LiveGame, Team } from "@/lib/types";
 import type { Performance } from "@/lib/performance";
 import { matchColors } from "@/lib/color";
-import { clockTime, confidence, dayParts, gameDay, longDay, ordinal, split, time } from "@/lib/format";
+import { confidence, dayParts, gameDay, longDay, split } from "@/lib/format";
 import { isLive, statusText } from "@/lib/live";
 import { LiveBadge, Points, Share, Updated } from "./live-bits";
-import { ProjectionBox } from "./projection";
 import { ProbBar } from "./prob-bar";
 import { ProTag, useMe } from "./me";
 import { LockedTracker } from "./locked";
 import { TeamLogo } from "./team-logo";
+import { Clock, useTip } from "./tip";
 import { Empty, Form, Outcome, statusColor } from "./ui";
 import { useLive, useNow, usePerformance } from "./use-live";
 
@@ -95,18 +95,20 @@ function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started
   const p = g.homeProb;
   const odds = p === null ? null : split(p);
   const fav = p === null ? null : p >= 0.5 ? home : away;
-  const status = (live && statusText(live)) ?? (state === "post" ? "Final" : started ? (live ? "Starting soon" : "Started") : time(g.tip));
+  const tip = useTip(live?.tip ?? g.tip, g.date), when = tip.time ? `${tip.time} ${tip.zone}` : "Time TBD";
+  const waiting = state === "pre" && !started, scored = hs !== null && as !== null, over = state === "post" && scored, won = over && hs !== as ? (hs! > as! ? home : away) : null;
+  const status = (live && (!g.final || live.state === "post") && statusText(live)) || (state === "post" ? "Final" : started ? (live ? "Starting soon" : "Started") : when);
   const playing = !g.final && isLive(live);
   const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
   const label = `${away.name} at ${home.name}, ${status}${hs !== null && as !== null ? `, ${as} to ${hs}` : ""}${fav ? `, ${playing ? "pregame prediction " : ""}${fav.name} ${fav === home ? odds!.home : odds!.away} to win` : ""}`;
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
-    <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${big ? "md:flex-row md:gap-6 md:text-left" : ""} ${big && end ? "md:flex-row-reverse md:text-right" : ""}`}>
-      <TeamLogo team={t} size={big ? 128 : 76} eager={big} className={big ? "max-md:!h-24 max-md:!w-24" : ""} />
+    <div className={`flex min-w-0 flex-col items-center gap-2 text-center transition-opacity ${big ? "md:flex-row md:gap-4 md:text-left lg:gap-6" : ""} ${big && end ? "md:flex-row-reverse md:text-right" : ""}`}>
+      <TeamLogo team={t} size={big ? 128 : 76} eager={big} className={`${big ? "!h-16 !w-16 min-[375px]:!h-20 min-[375px]:!w-20 md:!h-24 md:!w-24 lg:!h-32 lg:!w-32" : "max-[374px]:!h-14 max-[374px]:!w-14"} ${won && won !== t ? "opacity-55 saturate-50" : ""}`} />
       <div className={`flex min-w-0 flex-col items-center gap-1.5 ${big ? (end ? "md:items-end" : "md:items-start") : ""}`}>
-        <div className={`leading-tight font-bold [font-stretch:108%] ${big ? "text-xl md:text-3xl" : "text-lg"}`}>{t.name}</div>
+        <div className={`leading-tight font-bold ${t.name.length > 9 ? "text-[14px] [font-stretch:86%] min-[375px]:text-[15px] min-[430px]:text-[17px]" : "text-[15px] min-[375px]:text-[17px] min-[375px]:[font-stretch:108%] min-[430px]:text-lg"} ${big ? "md:text-2xl lg:text-3xl lg:[font-stretch:108%]" : "sm:text-lg"} ${won && won !== t ? "text-soft" : ""}`}>{t.name}</div>
         <div className="num text-[15px] text-soft">{record}</div>
-        <Form games={form ?? t.form.slice(-5)} size={big ? "md" : "sm"} />
+        <Form games={form ?? t.form.slice(-5)} size="xs" />
       </div>
     </div>
   );
@@ -130,7 +132,7 @@ function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started
         <div className="flex items-center justify-between gap-3 text-[15px]">
           <span className="flex items-center gap-2 font-semibold">
             {playing && <LiveBadge fresh={fresh} />}
-            <span className={`num whitespace-nowrap ${state === "in" ? "text-white" : ""}`}>{status}</span>
+            {over ? <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[12px] leading-5 font-extrabold tracking-wide text-[#0a0d20]">{status.toUpperCase()}</span> : waiting ? <span className="text-soft">{tip.day ?? "Upcoming"}</span> : <span className="num whitespace-nowrap text-white">{status}</span>}
             {(g.tv || g.note) && <span className="hidden truncate font-normal text-soft sm:inline">{g.note || g.tv}</span>}
           </span>
           {big && <span className="rounded-full bg-night/60 px-3 py-1 text-[14px] font-semibold">Matchup of the day</span>}
@@ -138,13 +140,14 @@ function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started
         <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 ${big ? "md:gap-6 md:py-3" : ""}`}>
           {side(away, g.awayRecord, g.awayForm, false)}
           <div className="text-center">
-            {hs !== null && as !== null ? (
-              <div className={`score flex items-center gap-2 ${big ? "text-3xl min-[360px]:text-4xl md:text-6xl" : "text-2xl min-[400px]:text-3xl"}`}>
-                <span className={as >= hs ? "" : "text-soft/70"}><Points value={as} /></span><span className="text-dim text-xl">–</span><span className={hs >= as ? "" : "text-soft/70"}><Points value={hs} /></span>
+            {scored ? (
+              <div className={`score flex items-center justify-center gap-1 min-[430px]:gap-2 ${big ? "text-[1.250rem] min-[375px]:text-[1.625rem] min-[430px]:text-3xl md:text-4xl lg:text-6xl" : "text-[1.250rem] min-[375px]:text-[1.625rem] sm:text-3xl"}`}>
+                <Score value={as!} win={won === away} dim={as! < hs!} /><span className="text-base text-dim md:text-xl">–</span><Score value={hs!} win={won === home} dim={hs! < as!} />
               </div>
-            ) : <div className={`score text-dim ${big ? "text-4xl md:text-5xl" : "text-2xl"}`}>at</div>}
+            ) : waiting ? <p className="num"><span className={`score block whitespace-nowrap ${big ? "text-xl min-[375px]:text-2xl min-[430px]:text-[1.750rem] md:text-4xl lg:text-5xl" : "text-xl min-[375px]:text-2xl sm:text-[1.750rem]"}`}>{tip.time ?? "TBD"}</span><span className="mt-1 block text-[13px] font-semibold text-soft">{tip.time ? tip.zone : "Time not set"}</span></p>
+              : <div className={`score text-dim ${big ? "text-4xl md:text-5xl" : "text-2xl"}`}>at</div>}
             {g.h2h && g.h2h.home + g.h2h.away > 0 && (
-              <div className="num mt-2 text-[13px] leading-tight text-soft">Last {g.h2h.home + g.h2h.away} meetings<br />
+              <div className="num mt-3 text-[12px] leading-tight text-soft min-[375px]:text-[13px]">Last {g.h2h.home + g.h2h.away}<span className="max-[374px]:hidden"> meetings</span><br />
                 <span className="text-[15px] font-bold text-ink">{g.h2h.away}–{g.h2h.home}{g.h2h.away !== g.h2h.home && ` ${g.h2h.away > g.h2h.home ? away.abbr : home.abbr}`}</span></div>
             )}
           </div>
@@ -154,27 +157,26 @@ function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started
           <div className="mt-4">
             {playing && <p className="mb-1 flex items-baseline justify-between gap-3 text-[14px] font-bold"><span>Pregame win probability</span><span className="shrink-0 font-normal text-soft max-[359px]:hidden">Set before tip-off</span></p>}
             <div className="mb-2 flex items-end justify-between gap-2">
-              <span className={`score ${big ? "text-4xl min-[360px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
+              <span className={`score ${big ? "text-[2rem] min-[360px]:text-[2.500rem] min-[430px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
               <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
                 {state === "post" && hs !== null && as !== null
                   ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick</Outcome><span className="block text-[13px] font-normal text-soft">{fav!.name}</span>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
                   : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{confidence(p)}</span></>}
               </span>
-              <span className={`score ${big ? "text-4xl min-[360px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
+              <span className={`score ${big ? "text-[2rem] min-[360px]:text-[2.500rem] min-[430px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
           </div>
         ) : <p className="mt-4 rounded-lg bg-night/50 px-3 py-2.5 text-center text-[14px] text-soft">This game started before a forecast was recorded</p>}
-        {p !== null && <ProjectionBox game={g} home={home} away={away} over={state === "post" && hs !== null && as !== null ? { home: hs, away: as } : null} />}
         {playing && <LiveSection perf={perf} at={perfAt} pro={pro} home={home} away={away} color={c} />}
-        {state === "pre" && home.ranks.ortg && away.ranks.ortg && (
-          <dl className="num mt-3 grid gap-1 rounded-xl bg-night/45 px-3 py-2 text-[14px]">{([["Offense", "ortg"], ["Defense", "drtg"]] as const).map(([k, m]) => (
-            <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center"><dd className={away.ranks[m] < home.ranks[m] ? "font-bold" : "text-soft"}>{ordinal(away.ranks[m])}</dd><dt className="text-dim">{k} rank</dt><dd className={`text-right ${home.ranks[m] < away.ranks[m] ? "font-bold" : "text-soft"}`}>{ordinal(home.ranks[m])}</dd></div>))}</dl>)}
         {g.injuries && <div className="mt-3 grid grid-cols-2 gap-4">{injuries(away, false)}{injuries(home, true)}</div>}
       </div>
     </article>
   );
 }
+
+/** A final score. The winner's is underlined as well as brighter, so it does not depend on color alone. */
+const Score = ({ value, win, dim }: { value: number; win: boolean; dim: boolean }) => <span className={`relative ${dim ? "text-soft/70" : ""}`}><Points value={value} />{win && <span aria-hidden className="absolute -bottom-2 left-1/2 h-[3px] w-[80%] -translate-x-1/2 rounded-full bg-warn" />}</span>;
 
 /** Under the prediction while a game is on. Members get live percentages; everyone else gets a locked preview with nothing real in it. */
 function LiveSection({ perf, at, pro, home, away, color }: { perf?: Performance; at: string | null; pro: boolean | null; home: Team; away: Team; color: { home: string; away: string } }) {
@@ -183,7 +185,7 @@ function LiveSection({ perf, at, pro, home, away, color }: { perf?: Performance;
   const s = perf?.share ?? null, rows = ([["Field goals", "fg"], ["Threes", "three"]] as const).filter(([, k]) => perf?.home && perf.away && perf.home[k] !== null && perf.away[k] !== null);
   return (
     <div className="mt-4 rounded-2xl border border-white/12 bg-night/60 p-3.5 sm:p-4">
-      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="font-extrabold">Live Game Tracker <ProTag /></span>{at && <span className="num text-[13px] text-soft">Updated {clockTime(at)}</span>}</p>
+      <p className="flex flex-wrap items-center justify-between gap-x-3"><span className="font-extrabold">Live Game Tracker <ProTag /></span>{at && <span className="num text-[13px] text-soft">Updated <Clock iso={at} /></span>}</p>
       <div className="mt-3 mb-1.5 flex items-end justify-between gap-2"><span className={`score text-2xl ${s && s.away < s.home ? "text-soft/75" : ""}`}><Share value={s?.away ?? null} /></span><span className="text-center text-[14px] leading-tight font-semibold">Scoring share<span className="block text-[12px] font-normal text-soft">part of all points, not a win chance</span></span><span className={`score text-2xl ${s && s.home < s.away ? "text-soft/75" : ""}`}><Share value={s?.home ?? null} /></span></div>
       <div aria-hidden className="flex h-2 gap-1"><span className="rounded-full transition-[width] duration-500" style={{ width: `${s?.away ?? 50}%`, background: color.away, opacity: s ? 1 : 0.4 }} /><span className="rounded-full transition-[width] duration-500" style={{ width: `${s?.home ?? 50}%`, background: color.home, opacity: s ? 1 : 0.4 }} /></div>
       {rows.length > 0 && <dl className="num mt-3 grid gap-1 text-[14px]">{rows.map(([k, f]) => { const a = perf!.away![f]!, h = perf!.home![f]!; return <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center"><dd className={a >= h ? "font-bold" : "text-soft"}><Share value={a} /></dd><dt className="text-dim">{k}</dt><dd className={`text-right ${h >= a ? "font-bold" : "text-soft"}`}><Share value={h} /></dd></div>; })}</dl>}

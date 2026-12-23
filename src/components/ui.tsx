@@ -56,12 +56,12 @@ export function Outcome({ correct, children }: { correct: boolean; children?: Re
 }
 
 /** Results oldest to newest, so the most recent game is always on the right. */
-export function Form({ games, size = "md", wrap = false }: { games: boolean[]; size?: "sm" | "md"; wrap?: boolean }) {
+export function Form({ games, size = "md", wrap = false }: { games: boolean[]; size?: "xs" | "sm" | "md"; wrap?: boolean }) {
   if (!games.length) return <span className="text-sm text-dim">No games yet</span>;
   return (
     <span className={`inline-flex gap-0.5 sm:gap-1 ${wrap ? "flex-wrap" : ""}`} role="img" aria-label={`Last ${games.length} games, oldest first: ${games.map((w) => (w ? "win" : "loss")).join(", ")}`}>
       {games.map((w, i) => (
-        <span key={i} aria-hidden className={`grid place-items-center rounded-[5px] font-bold text-white ${size === "sm" ? "h-[18px] w-[18px] text-[11px] sm:h-5 sm:w-5 sm:text-[12px]" : "h-[18px] w-[18px] text-[11px] sm:h-6 sm:w-6 sm:text-[13px]"} ${w ? "bg-win" : "bg-loss"}`}>{w ? "W" : "L"}</span>
+        <span key={i} aria-hidden className={`grid place-items-center rounded-[5px] font-bold text-white ${size === "xs" ? "h-3.5 w-3.5 text-[9px] min-[375px]:h-4 min-[375px]:w-4 min-[375px]:text-[10px] sm:h-[22px] sm:w-[22px] sm:text-[12px]" : size === "sm" ? "h-[18px] w-[18px] text-[11px] sm:h-5 sm:w-5 sm:text-[12px]" : "h-[18px] w-[18px] text-[11px] sm:h-6 sm:w-6 sm:text-[13px]"} ${w ? "bg-win" : "bg-loss"}`}>{w ? "W" : "L"}</span>
       ))}
     </span>
   );

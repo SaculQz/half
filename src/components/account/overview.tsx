@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@/lib/dashboard";
 import type { Team } from "@/lib/types";
 import { deepColor, teamColor } from "@/lib/color";
-import { day, ordinal, pct, signed, time } from "@/lib/format";
+import { day, ordinal, pct, signed, etDate } from "@/lib/format";
 import { useFavorites } from "../favorites";
 import { Jersey } from "../gems/art";
 import { ProTag, useMe } from "../me";
 import { call } from "../play/store";
+import { TipText } from "../tip";
 import { TeamLogo } from "../team-logo";
 import { plain } from "../trade/picker";
 import { Section, statusColor } from "../ui";
@@ -40,7 +41,7 @@ export function Overview({ teams, players }: { teams: Team[]; players: { id: num
           <article key={x.id} className="relative overflow-hidden rounded-3xl border border-white/12 p-5" style={{ background: `linear-gradient(140deg, ${deepColor(t)}, var(--color-panel) 80%)` }}>
             <TeamLogo team={t} size={220} ghost className="absolute -right-12 -bottom-14 max-w-none opacity-[.13]" />
             <div className="relative"><div className="flex items-center gap-4"><TeamLogo team={t} size={64} /><div className="num"><h3 className="text-2xl font-extrabold"><Link href={`/teams/${t.slug}`} className="hover:underline">{t.name}</Link></h3><p className="text-white/85">{t.record.w}-{t.record.l}, streak {t.record.streak}</p></div></div>
-              {n ? <div className="num mt-4 flex items-center justify-between gap-3 rounded-2xl bg-night/60 p-4"><div><p className="text-[14px] text-white/75">{day(n.tip)}, {time(n.tip)}</p><p className="mt-0.5 flex items-center gap-2 font-bold">{n.home ? "Home to" : "At"} <TeamLogo team={by[n.opp]} size={24} /> {by[n.opp].name}</p>{n.gameId > 0 && <Link href={`/games/${n.gameId}`} className="link text-[15px]">Full matchup</Link>}</div>{n.prob !== null && <p className="text-right"><span className="score text-4xl">{pct(n.prob)}</span><span className="block text-[14px] text-white/75">to win</span></p>}</div> : <p className="mt-4 text-white/80">No game scheduled soon.</p>}
+              {n ? <div className="num mt-4 flex items-center justify-between gap-3 rounded-2xl bg-night/60 p-4"><div><p className="text-[14px] text-white/75">{day(n.tip)}, <TipText iso={n.tip} date={etDate(new Date(n.tip))} /></p><p className="mt-0.5 flex items-center gap-2 font-bold">{n.home ? "Home to" : "At"} <TeamLogo team={by[n.opp]} size={24} /> {by[n.opp].name}</p>{n.gameId > 0 && <Link href={`/games/${n.gameId}`} className="link text-[15px]">Full matchup</Link>}</div>{n.prob !== null && <p className="text-right"><span className="score text-4xl">{pct(n.prob)}</span><span className="block text-[14px] text-white/75">to win</span></p>}</div> : <p className="mt-4 text-white/80">No game scheduled soon.</p>}
               {m && <><dl className="num mt-4 grid grid-cols-4 gap-2 text-center">{([["Net rating", signed(m.net)], ["Last 10", signed(m.last10)], ["Offense", m.offense ? ordinal(m.offense) : "–"], ["Defense", m.defense ? ordinal(m.defense) : "–"]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[13px] text-white/75">{k}</dt><dd className="score text-2xl">{v}</dd></div>)}</dl>
                 {m.out.length > 0 && <p className="mt-3 text-[15px]">{m.out.map((p, i) => <span key={p.name}>{i > 0 && ", "}{p.name} <span className={statusColor(p.status)}>{p.status.toLowerCase()}</span></span>)}</p>}</>}</div></article>); })}</div>
         {data && !data.pro && !empty && <p className="mt-4 text-soft">Win chances, team ranks and injuries for your teams are part of <Link href="/pricing" className="link">Pro</Link>.</p>}

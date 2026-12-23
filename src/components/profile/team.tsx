@@ -2,12 +2,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { deepColor } from "@/lib/color";
-import { day, ordinal, seasonLabel, time } from "@/lib/format";
+import { day, etDate, ordinal, seasonLabel } from "@/lib/format";
 import { newSeed, roundId } from "@/lib/play/rounds";
 import type { Team } from "@/lib/types";
 import { useTeams } from "../auth/look";
-import { ProTag, useMe } from "../me";
+import { useMe } from "../me";
+import { GoldPro } from "../play/lock";
 import { call } from "../play/store";
+import { TipText } from "../tip";
 import { TeamLogo } from "../team-logo";
 import { Section, statusColor } from "../ui";
 
@@ -26,11 +28,11 @@ export function TeamCorner({ team: t }: { team: Pick<Team, "id" | "name" | "full
           <p className="num text-lg font-bold">{x.record}, {ordinal(x.seed)} in the {x.conference}</p>
           <div className="num mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className={box}><h3 className="text-[15px] text-white/75">Last game</h3>{x.last ? <><p className="mt-1 text-lg font-extrabold"><span className={x.last.won ? "text-good" : "text-bad"}>{x.last.won ? "Won" : "Lost"}</span> {x.last.pf}-{x.last.pa}</p><p className="text-[15px] text-white/85">{x.last.home ? "vs" : "at"} {opp(x.last.opp)?.name ?? ""}, {day(x.last.date)}</p></> : <p className="mt-1">No games yet</p>}</div>
-            <div className={box}><h3 className="text-[15px] text-white/75">Next game</h3>{x.next ? <><p className="mt-1 text-lg font-extrabold">{x.next.home ? "vs" : "at"} {opp(x.next.opp)?.name ?? ""}</p><p className="text-[15px] text-white/85">{day(x.next.tip)}, {time(x.next.tip)}</p>{x.next.gameId > 0 && <Link href={`/games/${x.next.gameId}`} className="link inline-block py-1.5 text-[15px]">Matchup</Link>}</> : <p className="mt-1">Nothing scheduled soon</p>}</div>
+            <div className={box}><h3 className="text-[15px] text-white/75">Next game</h3>{x.next ? <><p className="mt-1 text-lg font-extrabold">{x.next.home ? "vs" : "at"} {opp(x.next.opp)?.name ?? ""}</p><p className="text-[15px] text-white/85">{day(x.next.tip)}, <TipText iso={x.next.tip} date={etDate(new Date(x.next.tip))} /></p>{x.next.gameId > 0 && <Link href={`/games/${x.next.gameId}`} className="link inline-block py-1.5 text-[15px]">Matchup</Link>}</> : <p className="mt-1">Nothing scheduled soon</p>}</div>
             <div className={box}><h3 className="text-[15px] text-white/75">Injuries</h3>{x.hurt.length ? <ul className="mt-1 text-[15px]">{x.hurt.map((p) => <li key={p.name}>{p.name} <span className={statusColor(p.status)}>{p.status.toLowerCase()}</span></li>)}</ul> : <p className="mt-1">Nobody listed</p>}</div>
             <div className={box}><h3 className="text-[15px] text-white/75">History since {seasonLabel(x.since)}</h3><p className="mt-1 text-lg font-extrabold">{x.titles.length ? `${x.titles.length} title${x.titles.length === 1 ? "" : "s"}` : x.finals ? "Reached the Finals" : "Still chasing a title"}</p>{x.titles.length > 0 && <p className="text-[15px] text-white/85">{x.titles.join(", ")}</p>}{x.best && <Link href={`/history/${x.best.y}`} className="link inline-block py-1.5 text-[15px]">Best season: {x.best.w}-{x.best.l} in {seasonLabel(x.best.y)}</Link>}</div>
           </div></>}
-          <Link href={me.pro ? quiz : "/pricing"} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 font-extrabold text-[#0a0d20] transition-transform active:scale-95">Play a {t.name} quiz <ProTag /></Link></div>
+          <Link href={me.games ? quiz : "/pricing"} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 font-extrabold text-[#0a0d20] transition-transform active:scale-95">Play a {t.name} quiz <GoldPro /></Link></div>
       </div>
     </Section>
   );

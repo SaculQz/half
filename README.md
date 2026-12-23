@@ -116,7 +116,7 @@ To try accounts on your own computer without a project, run `node supabase/tests
 
 | Variable | Effect |
 |---|---|
-| `PRO_OPEN=false` | Enforces the Free and Pro split. Until you set it, Pro features are open to everyone |
+| `PRO_OPEN=false` | Enforces the Free and Pro split for Matchups, Gems and the Trade Lab. Until you set it, those are open to everyone. The extra games always need a Pro account |
 | `PRICE_MONTHLY`, `PRICE_YEARLY` | Prices in cents. Default 999 and 7999 |
 | `BILLING_TEST=true` | Pretend payments, for a copy of the site on your computer or a Vercel preview. Ignored on the live site |
 | `EMAIL_CODES=true` | Shows a box for the code in confirmation emails. Set it once the templates in `supabase/templates/` are in use |

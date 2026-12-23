@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { progress, type Result } from "@/lib/play/progress";
+import type { Deep } from "@/lib/play/deep";
+import { progress, type Progress, type Result } from "@/lib/play/progress";
 import { etDay } from "@/lib/play/rounds";
 import type { Action, Mode, State, View } from "@/lib/play/types";
 import { useMe } from "../me";
@@ -22,22 +23,26 @@ const call = async <T,>(url: string, json?: unknown): Promise<T> => {
 };
 export { call };
 
-export function useResults(): { results: Result[] | null; /** Badges saved in the account, with the day each was earned. */ kept: Record<string, string>; reload: () => void; error: string | null } {
+interface History { day: string; total: number; results: Result[]; progress: Progress; deep: Deep | null }
+export interface MyGames { /** Latest first. The whole history for Pro and for guests on their own device, the latest few for free members. */ results: Result[] | null; progress: Progress | null; total: number; /** Only ever sent to Pro. */ deep: Deep | null; reload: () => void; error: string | null }
+export function useResults(): MyGames {
   const { me, ready } = useMe();
-  const [results, setResults] = useState<Result[] | null>(null);
-  const [kept, setKept] = useState<Record<string, string>>({});
+  const [h, setH] = useState<History | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
   const name = me.user?.name;
   useEffect(() => {
     if (!ready) return;
-    if (!name) { setResults(load().results); setKept({}); return; }
+    if (!name) { const results = load().results, day = etDay(); setH({ day, total: results.length, results, progress: progress(results, day), deep: null }); return; }
     let on = true;
-    call<{ results: Result[]; saved: Record<string, string> }>("/api/play/history").then((r) => on && (setResults(r.results), setKept(r.saved), setError(null))).catch((e) => on && setError(e.message));
+    call<History>("/api/play/history").then((r) => on && (setH(r), setError(null))).catch((e) => on && setError(e.message));
     return () => { on = false; };
   }, [ready, name, n]);
   useEffect(() => { const again = () => setN((x) => x + 1); addEventListener("halfcourt-moved", again); return () => removeEventListener("halfcourt-moved", again); }, []);
-  return { results, kept, error, reload: useCallback(() => setN((x) => x + 1), []) };
+  // A page left open past midnight Eastern looks again, so yesterday's games do not count as today's.
+  const day = h?.day;
+  useEffect(() => { if (!day) return; const i = setInterval(() => { if (etDay() !== day) setN((x) => x + 1); }, 30_000); return () => clearInterval(i); }, [day]);
+  return { results: h?.results ?? null, progress: h?.progress ?? null, total: h?.total ?? 0, deep: h?.deep ?? null, error, reload: useCallback(() => setN((x) => x + 1), []) };
 }
 
 interface Reply { view: View; state: State; saved: boolean; daily: boolean; earned?: string[] }

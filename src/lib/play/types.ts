@@ -12,7 +12,7 @@ export interface DuelStat { key: string; label: string; dec: number; scope: stri
 export interface FiveRow { id: string; y: number; team: number; teamName: string; title: string; detail: string; level: Level; players: { id: number; pos: string; ppg: number | null }[] }
 export interface Bank { through: number; criteria: { key: string; label: string }[]; trivia: Question[]; players: BankPlayer[]; duels: DuelStat[]; fives: FiveRow[]; teams: Record<number, string> }
 
-export interface Options { cat?: string; level?: Level; team?: number }
+export interface Options { cat?: string; level?: Level; team?: number; /** A history collection. Trivia only. */ set?: string }
 
 /** What a round contains, answers included. Never leaves the server. */
 export type Axis = { team: number } | { key: string; label: string };

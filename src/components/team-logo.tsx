@@ -17,9 +17,9 @@ export function TeamLogo({ team, size = 28, className = "", eager = false, ghost
   if (failed) {
     if (ghost) return null;
     return (
-      <span aria-hidden className={`logo score inline-flex shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/20 ${className}`}
-        style={{ width: size, height: size, fontSize: Math.max(9, size * 0.3), background: deepColor(team) }}>
-        {team.abbr}
+      <span aria-hidden className={`logo score inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full text-white ring-2 ring-white/20 ${className}`}
+        style={{ width: size, height: size, containerType: "inline-size", background: deepColor(team) }}>
+        <span style={{ fontSize: "max(9px, 30cqw)" }}>{team.abbr}</span>
       </span>
     );
   }

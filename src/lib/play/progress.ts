@@ -12,7 +12,7 @@ export interface Progress {
 export const answers = (r: Result) => (r.mode === "survival" ? { asked: r.asked || r.score + 1, right: r.hits ?? r.score } : r.mode === "trivia" ? { asked: r.asked || 10, right: r.asked ? r.hits ?? 0 : Math.round(r.score / 10) } : { asked: 0, right: 0 });
 /** Archived dailies, and the games about careers and past lineups. */
 const isPast = (r: Result) => !r.day && Boolean(parseRound(r.round)?.day);
-export const isHistory = (r: Result) => r.mode === "career" || r.mode === "five" || isPast(r);
+export const isHistory = (r: Result) => r.mode === "career" || r.mode === "five" || isPast(r) || Boolean(parseRound(r.round)?.options.set);
 /** Arcade games are everything but the day's own six: practice, friend rounds, quizzes and Survival. */
 export const isArcade = (r: Result) => !r.day && !isPast(r);
 
@@ -72,7 +72,7 @@ export function progress(results: Result[], today: string, saved: Record<string,
       b("century", "Century Club", "Finish 100 dailies", daily.length, 100),
       b("survivor", "Last One Standing", "Get 20 right in a row in Survival", modes.survival.best, 20, true),
       b("vault", "Time Traveler", "Finish 10 past challenges", count(isPast), 10, true),
-      b("coach", "Quizmaster", "Finish 10 quizzes you set up", count((r) => isCustom(parseRound(r.round)?.options ?? {})), 10, true),
+      b("coach", "Quizmaster", "Finish 10 custom or history quizzes", count((r) => isCustom(parseRound(r.round)?.options ?? {})), 10, true),
     ],
   };
 }

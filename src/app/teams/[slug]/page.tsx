@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Follow } from "@/components/favorites";
 import { SeasonChart } from "@/components/charts";
+import { TipText } from "@/components/tip";
 import { TeamLogo } from "@/components/team-logo";
 import { Back, Empty, Form, Panel, Section, Status } from "@/components/ui";
 import { deepColor, teamColor } from "@/lib/color";
 import { getGames, getTeam, getTeams } from "@/lib/data";
-import { day, ordinal, pct, signed, time } from "@/lib/format";
+import { day, ordinal, pct, signed, etDate } from "@/lib/format";
 
 export const revalidate = 300;
 export const generateStaticParams = () => [];
@@ -58,7 +59,7 @@ export default async function TeamPage({ params }: Props) {
           <Panel className="overflow-hidden">{doc.upcoming.length ? <ul>{doc.upcoming.slice(0, 8).map((g) => {
             const c = card[g.gameId]; const p = c?.homeProb == null ? null : g.home ? c.homeProb : 1 - c.homeProb;
             return <li key={g.gameId} className="border-b border-line last:border-0"><Link href={c ? `/games/${g.gameId}` : `/teams/${by[g.opp].slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-raised"><TeamLogo team={by[g.opp]} size={38} />
-              <span className="min-w-0 flex-1"><span className="block font-bold">{g.home ? "vs" : "at"} {by[g.opp].name}</span><span className="num text-[15px] text-dim">{day(g.tip)}, {time(g.tip)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-bold">{g.home ? "vs" : "at"} {by[g.opp].name}</span><span className="num text-[15px] text-dim">{day(g.tip)}, <TipText iso={g.tip} date={etDate(new Date(g.tip))} /></span></span>
               {p !== null && <span className={`score text-2xl ${p >= 0.5 ? "text-good" : "text-soft"}`}>{pct(p)}</span>}</Link></li>;
           })}</ul> : <p className="p-5 text-soft">No games left on the schedule.</p>}</Panel>
           <p className="mt-3 text-[14px] text-dim">Chances to win appear about two days before each game.</p>

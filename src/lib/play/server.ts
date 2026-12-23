@@ -118,8 +118,10 @@ export async function limit(what: string, who: string, max: number, seconds: num
 }
 export async function mustUser() { return (await currentUser()) ?? (() => { throw new HttpError(401, "Sign in first."); })(); }
 export const isPro = (p: Profile | null) => proOpen() || p?.plan === "pro";
+/** Extra games are for people whose own account has Pro, even while the rest of Pro is open to everyone. */
+export const gamesPro = (p: Profile | null) => p?.plan === "pro";
 /** How much of something this person may use. Null is no limit, 0 is not included. Always worked out here, from the database. */
-export const limitsFor = (p: Profile | null): Limits => ({ ...DEFAULTS[isPro(p) ? "pro" : "free"], ...(p && p.plan === (isPro(p) ? "pro" : "free") ? p.limits : null) });
+export const limitsFor = (p: Profile | null): Limits => ({ ...DEFAULTS[isPro(p) ? "pro" : "free"], ...(p && p.plan === (isPro(p) ? "pro" : "free") ? p.limits : null), practice: gamesPro(p) ? null : (p?.plan === "free" ? p.limits?.practice : undefined) ?? DEFAULTS.free.practice });
 export const limitFor = (p: Profile | null, k: Limit) => limitsFor(p)[k];
 
 // ---------------------------------------------------------------- membership settings
@@ -179,7 +181,7 @@ export async function importRounds(user: Profile, open: unknown, at: unknown): P
   for (const [k, state] of Object.entries(open as Record<string, State>).slice(0, 80)) {
     const [mode, id] = k.split("|") as [Mode, string], r = parseRound(id ?? "");
     if (!r || !([...MODES, "survival"] as string[]).includes(mode) || (r.day && (mode === "survival" || r.day > today || r.day < FIRST_DAY))) continue;
-    if (!r.day && !proOpen() && (mode === "survival" || isCustom(r.options))) continue;
+    if (!r.day && !gamesPro(user) && (mode === "survival" || isCustom(r.options))) continue;
     if (!Array.isArray(state?.moves) || !state.moves.length || state.moves.length > 80) continue;
     try {
       const c = await content(b, mode, r);
@@ -200,7 +202,7 @@ export async function importRounds(user: Profile, open: unknown, at: unknown): P
 export async function playRound(input: { mode?: unknown; round?: unknown; action?: Action; state?: State }): Promise<Played> {
   const mode = input.mode as Mode, r = typeof input.round === "string" ? parseRound(input.round) : null;
   if (!r || !([...MODES, "survival"] as string[]).includes(mode)) throw new HttpError(404, "There is no such round.");
-  const today = etDay(), user = await currentUser(), pro = isPro(user);
+  const today = etDay(), user = await currentUser(), pro = gamesPro(user);
   if (r.day) {
     if (mode === "survival") throw new HttpError(404, "There is no such round.");
     if (r.day > today) throw new HttpError(404, "That challenge is not out yet.");
@@ -211,10 +213,10 @@ export async function playRound(input: { mode?: unknown; round?: unknown; action
   if (!row && !pro) {
     // A daily left open at midnight can still be finished by a guest the next day.
     if (r.day && r.day < today && !(r.day === addDays(today, -1) && input.state?.moves?.length)) throw new HttpError(402, "Past challenges are part of Pro.");
-    if (mode === "survival" || isCustom(r.options)) throw new HttpError(402, "This is part of Pro.");
+    if (mode === "survival" || isCustom(r.options)) throw new HttpError(402, mode === "survival" ? "Survival is part of Pro." : "Quizzes you set up are part of Pro.");
     if (!r.day && !user) throw new HttpError(401, "Sign in to play practice and friend rounds.");
     const allowed = limitFor(user, "practice");
-    if (!r.day && user && allowed !== null && (await rpc<number>("practice_today", { p_user: user.id })) >= allowed) throw new HttpError(402, `Free accounts get ${allowed} practice rounds a day. Pro has no limit.`);
+    if (!r.day && user && allowed !== null && (await rpc<number>("practice_today", { p_user: user.id })) >= allowed) throw new HttpError(402, `That was your last practice round for today. Free accounts get ${allowed} a day, and Pro has no limit.`);
   }
   const c = await content(b, mode, r);
   let s: State = start();

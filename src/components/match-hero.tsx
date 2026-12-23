@@ -3,12 +3,13 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Game, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
-import { confidence, gameDay, longDay, ordinal, split, time } from "@/lib/format";
+import { confidence, gameDay, longDay, ordinal, split } from "@/lib/format";
 import { isLive, statusText } from "@/lib/live";
 import { LiveBadge, Points, Updated } from "./live-bits";
 import { ProjectionBox } from "./projection";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
+import { useTip } from "./tip";
 import { Back, Form, Outcome } from "./ui";
 import { useLive, useNow } from "./use-live";
 
@@ -22,6 +23,7 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
   const p = g.homeProb;
   const odds = p === null ? null : split(p);
   const fav = p === null ? null : p >= 0.5 ? home : away;
+  const tip = useTip(live?.tip ?? g.tip, g.date);
   const playing = !g.final && isLive(live);
   const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
 
@@ -49,7 +51,7 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
             {hs !== null && as !== null ? (<>
               <div className="score flex items-center justify-center gap-1.5 text-2xl min-[400px]:text-3xl sm:gap-3 sm:text-6xl"><span className={as >= hs ? "" : "text-white/55"}><Points value={as} /></span><span className="text-xl text-white/50 sm:text-3xl">–</span><span className={hs >= as ? "" : "text-white/55"}><Points value={hs} /></span></div>
               <div className="num mt-2 flex flex-col items-center justify-center gap-x-2 gap-y-1 text-[15px] sm:flex-row font-semibold">{playing && <LiveBadge fresh={!feed.failed} />}<span className="whitespace-nowrap">{(live && statusText(live)) ?? "Final"}</span></div>
-            </>) : <><div className="score text-2xl sm:text-4xl">{(live && statusText(live)) ?? (started ? (live ? "Starting soon" : "Started") : time(g.tip).replace(" ET", ""))}</div>{!started && state === "pre" && <div className="mt-1 text-[14px] text-white/70">Eastern time</div>}</>}
+            </>) : <><div className="score text-2xl sm:text-4xl">{(live && statusText(live)) ?? (started ? (live ? "Starting soon" : "Started") : tip.time ?? "TBD")}</div>{!started && state === "pre" && <div className="mt-1 text-[14px] text-white/70">{tip.time ? `${tip.zone}${tip.day ? `, ${tip.day}` : ""}` : "Time not set"}</div>}</>}
           </div>
           {side(home, g.homeRecord, g.homeForm, true)}
         </div>

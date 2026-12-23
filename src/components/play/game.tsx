@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { progress, type Badge } from "@/lib/play/progress";
-import { etDay, INFO, parseRound } from "@/lib/play/rounds";
+import type { Badge } from "@/lib/play/progress";
+import { etDay, INFO, isCustom, parseRound, SETS } from "@/lib/play/rounds";
 import { MODES, type Mode } from "@/lib/play/types";
 import type { Team } from "@/lib/types";
 import { useAuth } from "../auth/host";
 import { useMe } from "../me";
 import { BadgeArt, Confetti, GameArt } from "./art";
 import { CareerBoard, DuelBoard, FiveBoard, GridBoard, holds, MysteryBoard, TriviaBoard } from "./boards";
+import { ProLock } from "./lock";
 import { freshRound, ShareRow } from "./share";
 import { call, useResults, useRound } from "./store";
 
@@ -32,15 +33,14 @@ function Board({ mode, round, today, teams, beat, late }: { mode: Mode; round: s
   const i = INFO[mode], r = parseRound(round)!, by = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])), [teams]);
   const { me, ready } = useMe(), { ask } = useAuth();
   const { view: v, problem, note, setNote, busy, saved, fresh, earned, send, retry } = useRound(mode, round);
-  const { results, kept, reload } = useResults();
+  const { progress: p, reload } = useResults();
   const [read, setRead] = useState(false);
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(null), 4000); return () => clearTimeout(t); } }, [note, setNote]);
   useEffect(() => { if (fresh) reload(); }, [fresh, reload]);
   // Trivia and Higher or Lower keep the last answer on screen until the player asks for the result.
   const moves = v ? v.marks.length : 0;
   const over = Boolean(v?.done) && (!fresh || !holds(v!) || read);
-  const p = results ? progress(results, today, kept) : null;
-  const title = r.day ? (r.day === today ? "Today" : long(r.day)) : mode === "survival" ? null : "Practice round";
+  const title = r.day ? (r.day === today ? "Today" : long(r.day)) : mode === "survival" ? null : SETS.find((s) => s.key === r.options.set)?.name ?? (isCustom(r.options) ? "Custom quiz" : "Practice round");
   const B = { trivia: TriviaBoard, survival: TriviaBoard, mystery: MysteryBoard, grid: GridBoard, duel: DuelBoard, career: CareerBoard, five: FiveBoard }[mode];
   return (
     <div style={{ ["--g" as string]: i.color }}>
@@ -53,8 +53,8 @@ function Board({ mode, round, today, teams, beat, late }: { mode: Mode; round: s
         </header>
         {late && !v?.done && <p className="mb-5 rounded-xl bg-night/60 px-4 py-3">That challenge was for {long(late)}. Here is today&rsquo;s instead.</p>}
         {beat !== null && <p className="num mb-5 w-fit rounded-xl bg-[var(--g)] px-4 py-2.5 text-lg font-extrabold text-[#0a0d20]">Your friend scored {beat}. {v?.done ? (v.score > beat ? "You beat it." : v.score === beat ? "Dead level." : "Not this time.") : "Beat it."}</p>}
-        {problem ? (
-          <div className="rounded-2xl bg-night/65 p-6"><p className="text-xl font-bold">{problem.message}</p><div className="mt-4 flex flex-wrap gap-3">{problem.status === 401 && <button type="button" onClick={() => ask("signin", "Practice and friend rounds need a free account.")} className="rounded-full bg-[var(--g)] px-6 py-3 font-extrabold text-[#0a0d20]">Sign in</button>}{problem.status === 402 && <Link href="/pricing" className="rounded-full bg-[var(--g)] px-6 py-3 font-extrabold text-[#0a0d20]">What Pro includes</Link>}{(problem.status === 0 || problem.status >= 500 || problem.status === 409) && <button type="button" onClick={() => void retry()} className="rounded-full bg-[var(--g)] px-6 py-3 font-extrabold text-[#0a0d20]">Try again</button>}<Link href="/play" className="rounded-full bg-white/15 px-6 py-3 font-bold">All games</Link></div></div>
+        {problem?.status === 402 ? <ProLock title={mode === "survival" ? "Survival mode" : r.day ? "Past challenges" : isCustom(r.options) ? "Custom and history quizzes" : "Unlimited practice"} preview={mode === "survival" ? "chart" : "list"}>{problem.message}</ProLock> : problem ? (
+          <div className="rounded-2xl bg-night/65 p-6"><p className="text-xl font-bold">{problem.message}</p><div className="mt-4 flex flex-wrap gap-3">{problem.status === 401 && <button type="button" onClick={() => ask("signin", "Practice and friend rounds need a free account.")} className="rounded-full bg-[var(--g)] px-6 py-3 font-extrabold text-[#0a0d20]">Sign in</button>}{(problem.status === 0 || problem.status >= 500 || problem.status === 409) && <button type="button" onClick={() => void retry()} className="rounded-full bg-[var(--g)] px-6 py-3 font-extrabold text-[#0a0d20]">Try again</button>}<Link href="/play" className="rounded-full bg-white/15 px-6 py-3 font-bold">All games</Link></div></div>
         ) : !v ? <div className="space-y-3" role="status" aria-label="Loading"><div className="skeleton h-10 w-2/3" /><div className="skeleton h-40" /><div className="skeleton h-24" /></div> : (
           <>
             {!over && moves === 0 && <p className="mb-6 max-w-2xl text-lg text-white/85">{i.how}</p>}
@@ -93,7 +93,7 @@ function Result({ mode, round, v, saved, fresh, today, streak, who, accounts, on
       {board.length > 1 && <ol className="num mt-5 max-w-md space-y-1.5">{board.map((b, k) => <li key={b.name} className={`flex justify-between rounded-xl px-4 py-2 ${b.me ? "bg-[var(--g)] font-extrabold text-[#0a0d20]" : "bg-night/60"}`}><span>{k + 1}. {b.name}</span><span className="font-bold">{b.score}</span></li>)}</ol>}
       <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-lg font-bold">
         {daily && next && <Link href={`/play/${next}`} className="link">Next up: {INFO[next].name}</Link>}
-        {mode === "survival" ? <a href="/play/survival" className="link">Play again</a> : <Link href={`/play/${mode}?r=${freshRound()}`} className="link">Play a practice round</Link>}
+        {mode === "survival" ? <a href="/play/survival" className="link">Play again</a> : <Link href={`/play/${mode}?r=${freshRound()}`} className="link">Play another round</Link>}
         {daily && accounts && <Link href="/play/leaderboard" className="link">Leaderboard</Link>}
       </div>
       {daily && !saved && accounts && <p className="mt-4 text-white/75">This result is saved on this device. <button type="button" className="link tap font-bold" onClick={() => ask("signup", "Your streak, badges and results from this device come with you. Leaderboards start with the next game you play.")}>Create a free account</button> to keep your progress and join the leaderboards.</p>}

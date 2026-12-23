@@ -1,5 +1,5 @@
 import { AVATARS, BANNERS, clean, lookOf, nameProblem, PREFS, SHOW, shownProblem, similar, switches } from "@/lib/account/rules";
-import { body, handle, HttpError, isPro, limit, mustUser, rpc } from "@/lib/play/server";
+import { body, handle, gamesPro, HttpError, limit, mustUser, rpc } from "@/lib/play/server";
 export const dynamic = "force-dynamic";
 /** Where the member stands on the leaderboards. */
 export const GET = () => handle(async () => rpc("ranks_of", { p_user: (await mustUser()).id }));
@@ -14,7 +14,7 @@ export const POST = (req: Request) => handle(async () => {
   for (const [k, list] of [["avatar", AVATARS], ["banner", BANNERS]] as const) if (b[k] !== undefined) {
     const l = lookOf(list, b[k]);
     if (!l && !(k === "avatar" && b[k] === "photo")) throw new HttpError(400, "That choice does not exist.");
-    if (l?.pro && !isPro(user)) throw new HttpError(402, `${l.name} is part of Pro.`);
+    if (l?.pro && !gamesPro(user)) throw new HttpError(402, `${l.name} is part of Pro.`);
     x[k] = b[k];
   }
   if (typeof b.open === "boolean") x.is_public = b.open;

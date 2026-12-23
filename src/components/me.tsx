@@ -9,8 +9,8 @@ export interface User {
   /** The @username, which other people may see. */ name: string; shown: string; first: string | null; email: string; pending: string | null; /** Signs in with a password, and not only with Google or Apple. */ password: boolean;
   plan: "free" | "pro"; code: string; membership: Membership | null; avatar: string; photo: string | null; banner: string; team: number | null; open: boolean; boards: boolean; show: Show; prefs: Prefs; asks: number; since: string; done: boolean; intro: boolean;
 }
-export interface Me { accounts: boolean; /** The emails carry a code to type, not only a link. */ codes?: boolean; google: boolean; apple: boolean; user: User | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
-const NOBODY: Me = { accounts: false, google: false, apple: false, user: null, proOpen: true, pro: true, limits: DEFAULTS.pro, prices: { month: 999, year: 7999 }, billingTest: false };
+export interface Me { accounts: boolean; /** The emails carry a code to type, not only a link. */ codes?: boolean; google: boolean; apple: boolean; user: User | null; proOpen: boolean; pro: boolean; /** Extra games, for people whose own account has Pro. */ games: boolean; limits: Limits; prices: Prices; billingTest: boolean }
+const NOBODY: Me = { accounts: false, google: false, apple: false, user: null, proOpen: true, pro: true, games: false, limits: { ...DEFAULTS.pro, practice: DEFAULTS.free.practice }, prices: { month: 999, year: 7999 }, billingTest: false };
 const Ctx = createContext<{ me: Me; ready: boolean; refresh: () => Promise<Me | null> }>({ me: NOBODY, ready: false, refresh: async () => null });
 export const useMe = () => useContext(Ctx);
 
@@ -25,7 +25,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   // ?as=free shows the site as a free member sees it, for this tab. It can only take access away; the server still decides what anyone gets.
   const [free, setFree] = useState(false);
   useEffect(() => { try { const as = new URLSearchParams(location.search).get("as"); if (as === "free") sessionStorage.setItem("halfcourt-as-free", "1"); setFree(sessionStorage.getItem("halfcourt-as-free") === "1"); } catch { /* storage is blocked */ } }, []);
-  const seen = free ? { ...me, pro: false, proOpen: false, limits: DEFAULTS.free } : me;
+  const seen = free ? { ...me, pro: false, games: false, proOpen: false, limits: DEFAULTS.free } : me;
   const stop = () => { try { sessionStorage.removeItem("halfcourt-as-free"); } catch { /* storage is blocked */ } location.assign(location.pathname); };
   return <Ctx.Provider value={{ me: seen, ready, refresh }}>{children}{free && <p className="fixed top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-warn py-1.5 pr-1.5 pl-4 text-[14px] font-bold whitespace-nowrap text-[#050817] shadow-xl lg:top-20">Viewing as a free member<button type="button" onClick={stop} className="rounded-full bg-[#050817] px-3 py-1 text-white">Stop</button></p>}</Ctx.Provider>;
 }

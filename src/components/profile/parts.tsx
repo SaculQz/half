@@ -7,6 +7,7 @@ import type { Team } from "@/lib/types";
 import { teamColor } from "@/lib/color";
 import { Avatar, bannerStyle, type MiniTeam } from "../auth/look";
 import { ProTag } from "../me";
+import { GoldPro } from "../play/lock";
 import { BadgeArt, GameArt } from "../play/art";
 import { TeamLogo } from "../team-logo";
 
@@ -38,7 +39,7 @@ export function Stats({ streak, best, quizzes, asked, right }: { streak: number;
 }
 export function Badges({ list }: { list: Badge[] }) {
   return <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">{[...list].sort((a, b) => Number(b.earned) - Number(a.earned)).map((b) => (
-    <li key={b.key} className={`flex flex-col items-center rounded-2xl border p-4 text-center ${b.earned ? "border-rule bg-raised" : "border-line bg-panel"}`}><BadgeArt id={b.key} earned={b.earned} /><p className={`mt-2 font-extrabold ${b.earned ? "" : "text-soft"}`}>{b.name} {b.pro && <ProTag />}</p><p className="mt-0.5 flex-1 text-[14px] text-dim">{b.what}</p>
+    <li key={b.key} className={`flex flex-col items-center rounded-2xl border p-4 text-center ${b.earned ? "border-rule bg-raised" : "border-line bg-panel"}`}><BadgeArt id={b.key} earned={b.earned} /><p className={`mt-2 font-extrabold ${b.earned ? "" : "text-soft"}`}>{b.name} {b.pro && <GoldPro />}</p><p className="mt-0.5 flex-1 text-[14px] text-dim">{b.what}</p>
       {b.earned ? <p className="mt-2 text-[13px] font-semibold text-good">{b.at ? `Earned ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(b.at))}` : "Earned"}</p>
         : <div className="mt-3 w-full"><div className="h-1.5 rounded-full bg-night" role="progressbar" aria-label={`${b.name} progress`} aria-valuenow={b.have} aria-valuemin={0} aria-valuemax={b.need}><div className="h-full rounded-full bg-blue" style={{ width: `${(b.have / b.need) * 100}%` }} /></div><p className="num mt-1 text-[13px] text-dim">{b.have} of {b.need}</p></div>}</li>))}</ul>;
 }

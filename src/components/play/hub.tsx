@@ -1,13 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { progress } from "@/lib/play/progress";
 import { addDays, etDay, FIRST_DAY, INFO } from "@/lib/play/rounds";
 import { MODES } from "@/lib/play/types";
 import { useAuth } from "../auth/host";
-import { ProTag, useMe } from "../me";
+import { useMe } from "../me";
 import { Panel, Section } from "../ui";
 import { BadgeArt, GameArt } from "./art";
+import { PlayTile, ProLock } from "./lock";
 import { call, useResults } from "./store";
 
 const left = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, Number(x.value)])); const m = 1440 - p.hour * 60 - p.minute; return `${Math.floor(m / 60)}h ${m % 60}m`; };
@@ -16,7 +16,14 @@ export function Level({ xp, level, into, span }: { xp: number; level: number; in
   return <div className="min-w-0 flex-1"><p className="num flex items-baseline justify-between gap-3"><span className="text-xl font-extrabold">Level {level}</span><span className="text-[15px] text-white/80">{xp.toLocaleString("en-US")} XP, {(span - into).toLocaleString("en-US")} to level {level + 1}</span></p><div className="mt-2 h-3.5 overflow-hidden rounded-full bg-night/60"><div className="grow h-full rounded-full bg-gradient-to-r from-[#ffb52e] via-[#ff6b57] to-[#ff7ac0]" style={{ width: `${(into / span) * 100}%` }} /></div></div>;
 }
 
-const EXTRA = [["/play/practice", "Practice", "Extra rounds, and quizzes you set up yourself", "#ff6b57"], ["/play/survival", "Survival", "Trivia until you miss", "#ffd84a"], ["/play/archive", "Archive", "Play the days you missed", "#b57bff"]] as const;
+const MORE = [
+  { href: "/play/practice", name: "Practice", line: "Extra rounds of any of the six games", mode: "trivia", pro: false },
+  { href: "/play/survival", name: "Survival", line: "Trivia that keeps coming until you miss", mode: "survival", pro: true },
+  { href: "/play/archive", name: "Archive", line: "Every daily you missed, still playable", mode: "career", pro: true },
+  { href: "/play/practice", name: "Quiz Builder", line: "Pick the team, category and difficulty", mode: "grid", pro: true },
+  { href: "/play/history", name: "History Collections", line: "Trivia by era, plus Finals and big nights", mode: "five", pro: true },
+  { href: "/profile#deep", name: "Performance", line: "Trends, averages and your full game history", mode: "duel", pro: true },
+] as const;
 
 interface Top { off?: boolean; rows: { rank: number; name: string; score: number; me: boolean }[] }
 function TopToday({ accounts, ready, signedIn, onJoin }: { accounts: boolean; ready: boolean; signedIn: boolean; onJoin: () => void }) {
@@ -34,10 +41,9 @@ function TopToday({ accounts, ready, signedIn, onJoin }: { accounts: boolean; re
 
 export function Hub() {
   const { me, ready } = useMe();
-  const { results, kept, error } = useResults(), { ask } = useAuth();
+  const { results, progress: p, error } = useResults(), { ask } = useAuth();
   const [now, setNow] = useState<{ day: string; left: string } | null>(null);
   useEffect(() => { const t = () => setNow({ day: etDay(), left: left() }); t(); const i = setInterval(t, 20_000); return () => clearInterval(i); }, []);
-  const p = results && now ? progress(results, now.day, kept) : null;
   const scored = Object.fromEntries((results ?? []).filter((r) => now && r.day === now.day).map((r) => [r.mode, r.score]));
   const n = Object.keys(scored).length, total = Object.values(scored).reduce((a, b) => a + b, 0);
   return (
@@ -66,22 +72,22 @@ export function Hub() {
           <ul className="mt-4 grid grid-cols-4 gap-2">{p && [...p.badges].sort((a, b) => Number(b.earned) - Number(a.earned) || b.have / b.need - a.have / a.need).slice(0, 4).map((b) => <li key={b.key} className="flex flex-col items-center text-center"><BadgeArt id={b.key} earned={b.earned} size={58} /><span className={`mt-1 text-[13px] leading-tight font-bold ${b.earned ? "" : "text-soft"}`}>{b.name}</span>{!b.earned && <span className="num text-[12px] text-dim">{Math.min(b.have, b.need)} of {b.need}</span>}</li>)}</ul></Panel>
         <TopToday accounts={me.accounts} ready={ready} signedIn={Boolean(me.user)} onJoin={() => ask("signup", "Leaderboards need a name to put on the board.")} />
       </div>
-      <Section title="Keep playing" note={<>Beyond the daily six. <ProTag /></>}><div className="grid gap-3 sm:grid-cols-3">{EXTRA.map(([href, name, line, color]) => <Link key={href} href={href} className="card flex items-center gap-4 rounded-2xl border border-line bg-panel p-4" style={{ ["--a" as string]: color, ["--h" as string]: color, background: `linear-gradient(110deg, color-mix(in oklab, ${color} 30%, var(--color-panel)), var(--color-panel) 70%)` }}><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">{name}</span><span className="block text-[15px] text-soft">{line}</span></span><span aria-hidden className="text-2xl text-white/60">›</span></Link>)}</div></Section>
+      <Section title="More ways to play" note="The six dailies are free for everyone, once a day each. Pro adds the rest."><div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{MORE.map((x) => <PlayTile key={x.name} {...x} color={INFO[x.mode].color} deep={INFO[x.mode].deep} locked={ready && x.pro && !me.games} note={x.pro || !ready ? undefined : me.games ? "Unlimited" : me.user ? `${me.limits.practice} rounds a day. Unlimited with Pro` : "Free with an account"} />)}</div></Section>
       <p className="max-w-3xl text-[15px] text-dim">Every question and answer comes from official NBA records from 1996–97 to 2025–26. Points, XP and badges are for fun and have no cash value.</p>
     </div>
   );
 }
 
 export function Archive() {
-  const { me } = useMe();
+  const { me, ready } = useMe();
   const { results } = useResults();
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(etDay()), []);
-  if (!today) return <div className="skeleton h-64" />;
+  if (!today || !ready) return <div className="skeleton h-64" />;
   const days: string[] = [];
   for (let d = addDays(today, -1); d >= FIRST_DAY && days.length < 60; d = addDays(d, -1)) days.push(d);
   const got = new Map((results ?? []).map((r) => [`${r.mode}${r.round}`, r.score]));
-  if (!me.pro) return <p className="rounded-2xl border border-line bg-panel p-6 text-lg">Past challenges are part of Pro. <Link href="/pricing" className="link">See what is included</Link></p>;
+  if (!me.games) return <ProLock title="The archive" preview="list">Play any past daily, from the first one on. Archived rounds count toward your badges, not the leaderboards.</ProLock>;
   if (!days.length) return <p className="rounded-2xl border border-line bg-panel p-6 text-lg">The first daily challenges came out today, so there is nothing to look back on yet. They will collect here from tomorrow.</p>;
   return <ul className="space-y-3">{days.map((d) => <li key={d} className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-panel p-4"><span className="w-40 text-lg font-extrabold">{new Intl.DateTimeFormat("en-US", { weekday: "short", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(d))}</span><span className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-6">{MODES.map((m) => { const s = got.get(`${m}${d}`); return <Link key={m} href={`/play/${m}?r=${d}`} aria-label={`${INFO[m].name}${s !== undefined ? `, scored ${s}` : ""}`} className="rounded-xl p-1.5 text-center transition-transform hover:scale-105" style={{ background: `linear-gradient(165deg, color-mix(in oklab, ${INFO[m].color} 40%, ${INFO[m].deep}), ${INFO[m].deep})` }}><GameArt mode={m} className="mx-auto h-9" /><span className="num text-[14px] font-bold">{s ?? "Play"}</span></Link>; })}</span></li>)}</ul>;
 }

@@ -1,3 +1,4 @@
+import { isCustom, SETS, yearOf } from "./rounds.ts";
 import { rng, type Rng } from "../sim/random.ts";
 import type { Action, Axis, Bank, BankPlayer, Content, DuelPair, DuelView, Hint, Level, Mode, Name, Options, Question, State, View } from "./types.ts";
 
@@ -75,9 +76,10 @@ export function build(b: Bank, mode: Mode, key: string, day: string | null, o: O
   const k = `${mode}|${key}`;
   const r = rng(hash(`${k}|${day ?? ""}`));
   if (mode === "trivia" || mode === "survival") {
-    const fits = (q: Question) => (!o.cat || q.cat === o.cat) && (!o.level || q.level === o.level) && byTeam(o)(q);
+    const set = SETS.find((x) => x.key === o.set), inSet = (q: Question) => { if (!set) return true; if (set.cat) return q.cat === set.cat; const y = yearOf(q.q); return y !== null && y >= set.from! && y <= set.to!; };
+    const fits = (q: Question) => inSet(q) && (!o.cat || q.cat === o.cat) && (!o.level || q.level === o.level) && byTeam(o)(q);
     if (mode === "survival") return { mode, questions: deal(b.trivia.filter(fits), 60, k, null).sort((x, y) => RANK[x.level] - RANK[y.level]) };
-    const custom = o.cat || o.level || o.team;
+    const custom = isCustom(o);
     const qs = custom ? deal(b.trivia.filter(fits), 10, k, day) : QUOTA.flatMap(([cat, n]) => deal(b.trivia.filter((q) => q.cat === cat), n, `${k}|${cat}`, day));
     if (qs.length < 10) fail("There are not enough questions for that combination. Try a wider choice.");
     return { mode, questions: qs.sort((x, y) => RANK[x.level] - RANK[y.level]) };
