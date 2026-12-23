@@ -92,6 +92,8 @@ export interface LiveGame {
   /** "off" is a game that is not being played: postponed, canceled, or ended without a result. */
   state: "pre" | "in" | "post" | "off";
   period: number; clock: string; detail: string; homeScore: number | null; awayScore: number | null;
+  /** Points by period, away then home. Empty when the provider has not sent them. */
+  line: [number[], number[]];
 }
 /** One day's scoreboard. `asOf` is when the provider produced it, not when we passed it on. `nextMs` is when to ask again; null means every game is over. */
 export interface LiveDoc { asOf: string; stale: boolean; nextMs: number | null; games: LiveGame[] }

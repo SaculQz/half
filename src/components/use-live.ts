@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { LiveDoc } from "@/lib/types";
-import { createFeed, EMPTY, type FeedState } from "@/lib/live-feed";
+import type { Tracker } from "@/lib/tracker-types";
+import { createFeed, createPoller, EMPTY, type FeedState } from "@/lib/live-feed";
 
 const feed = createFeed({
   visible: () => !document.hidden,
@@ -13,10 +14,25 @@ const feed = createFeed({
     return doc;
   },
 });
-if (typeof window !== "undefined") {
-  document.addEventListener("visibilitychange", feed.wake);
-  window.addEventListener("online", feed.wake);
-  window.addEventListener("pageshow", feed.wake);
+export interface TrackerState { data: Tracker | null; asOf: string | null; failed: boolean }
+const NOTHING: TrackerState = { data: null, asOf: null, failed: false };
+const tracker = createPoller<Tracker, TrackerState>({
+  visible: () => !document.hidden,
+  get: async (id) => {
+    const res = await fetch(`/api/tracker/${id}`, { signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) throw new Error(String(res.status));
+    return (await res.json()) as Tracker;
+  },
+}, NOTHING, (data) => ({ data, asOf: data.asOf, failed: data.stale }));
+if (typeof window !== "undefined") for (const f of [feed, tracker]) {
+  document.addEventListener("visibilitychange", f.wake);
+  window.addEventListener("online", f.wake);
+  window.addEventListener("pageshow", f.wake);
+}
+/** The Live Game Tracker's numbers for one game. */
+export function useTracker(id: number, enabled: boolean): TrackerState {
+  const key = String(id), listen = useCallback((ear: () => void) => (enabled ? tracker.listen(key, ear) : () => {}), [key, enabled]);
+  return useSyncExternalStore(listen, () => (enabled ? tracker.read(key) : NOTHING), () => NOTHING);
 }
 
 /** Live scores for one day, shared by every page in the tab. Asks only while something on screen needs them. */

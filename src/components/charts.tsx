@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactNode } from "react";
 import type { Bin, Team, TeamGame } from "@/lib/types";
 import { deepColor } from "@/lib/color";
@@ -168,6 +168,41 @@ export function HistoryChart({ points, name, color }: { points: { at: string; ho
         <YAxis domain={[(m: number) => Math.max(0, m - 0.04), (m: number) => Math.min(1, m + 0.04)]} tickFormatter={(v) => pct(v)} {...AXIS} axisLine={false} />
         <Tooltip isAnimationActive={false} content={(p: any) => <Tip {...p} render={(d) => <><div className="font-bold">{name} {pct(d.homeProb, 1)}</div><div className="text-soft">{day(d.at)}</div></>} />} />
         <Line type="stepAfter" dataKey="homeProb" stroke={color} strokeWidth={3} dot={{ r: 5, fill: color, strokeWidth: 0 }} isAnimationActive={false} />
+      </LineChart>
+    </Frame>
+  );
+}
+
+const minute = (t: number) => (t < 48 ? `Q${Math.floor(t / 12) + 1}` : t < 53 ? "OT" : `${Math.floor((t - 48) / 5) + 1}OT`);
+const moment = (t: number, end: number) => (t >= end ? "Latest" : minute(t));
+const quarters = (end: number) => [0, 12, 24, 36, 48, 53, 58, 63, 68].filter((x) => x < end - 0.5);
+type Two = { home: { name: string; color: string }; away: { name: string; color: string } };
+/** Who led and by how much after every basket. Home is above the line, away below. */
+export function LeadChart({ flow, home, away, end }: { flow: { t: number; m: number; h: number; a: number }[]; end: number } & Two) {
+  const data = [{ t: 0, m: 0, h: 0, a: 0 }, ...flow, ...(flow.length ? [{ ...flow.at(-1)!, t: end }] : [])].map((x) => ({ ...x, up: Math.max(0, x.m), down: Math.min(0, x.m) })), top = Math.max(5, ...data.map((d) => Math.abs(d.m)));
+  return (
+    <Frame height={210} label={`Lead through the game, ${home.name} above the line and ${away.name} below`}>
+      <AreaChart data={data} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+        <CartesianGrid {...GRID} /><XAxis dataKey="t" type="number" domain={[0, end]} ticks={quarters(end)} tickFormatter={minute} {...AXIS} axisLine={false} />
+        <YAxis domain={[-top, top]} ticks={[-top, 0, top]} tickFormatter={(v) => String(Math.abs(v))} {...AXIS} axisLine={false} />
+        <Tooltip isAnimationActive={false} content={(p: any) => <Tip {...p} render={(d) => <><div className="font-bold">{d.m === 0 ? "Tied" : `${d.m > 0 ? home.name : away.name} by ${Math.abs(d.m)}`}</div><div className="text-soft">{away.name} {d.a}, {home.name} {d.h}</div></>} />} />
+        <Area type="stepAfter" dataKey="up" stroke={home.color} strokeWidth={2} fill={home.color} fillOpacity={0.45} isAnimationActive={false} activeDot={false} /><Area type="stepAfter" dataKey="down" stroke={away.color} strokeWidth={2} fill={away.color} fillOpacity={0.45} isAnimationActive={false} activeDot={false} />
+        <ReferenceLine y={0} stroke="#939ac2" />
+      </AreaChart>
+    </Frame>
+  );
+}
+/** ESPN's win probability after each play of a finished game. */
+export function WinChart({ points, home, away }: { points: { t: number; p: number }[] } & Two) {
+  const end = points.at(-1)!.t;
+  return (
+    <Frame height={230} label={`ESPN win probability through the game, ${home.name} at the top and ${away.name} at the bottom`}>
+      <LineChart data={points} margin={{ top: 8, right: 6, left: -8, bottom: 0 }}>
+        <CartesianGrid {...GRID} /><XAxis dataKey="t" type="number" domain={[0, end]} ticks={quarters(end)} tickFormatter={minute} {...AXIS} axisLine={false} />
+        <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={(v) => pct(Math.max(v, 1 - v))} {...AXIS} axisLine={false} />
+        <ReferenceLine y={0.5} stroke="#939ac2" strokeDasharray="4 4" />
+        <Tooltip isAnimationActive={false} content={(p: any) => <Tip {...p} render={(d) => <><div className="font-bold">{d.p >= 0.5 ? home.name : away.name} {pct(Math.max(d.p, 1 - d.p))}</div><div className="text-soft">{moment(d.t, end)}</div></>} />} />
+        <Line type="linear" dataKey="p" stroke="#f6f7ff" strokeWidth={2.500} dot={false} isAnimationActive={false} />
       </LineChart>
     </Frame>
   );

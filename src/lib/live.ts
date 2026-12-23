@@ -24,10 +24,12 @@ export function parseScoreboard(doc: unknown): LiveGame[] {
       : named && named !== "final" && !(raw === "in" && named === "scheduled") ? named : raw === "in" ? "live" : "scheduled";
     const state = phase === "final" ? "post" : phase === "postponed" || phase === "canceled" || raw === "post" ? "off" : (raw as "pre" | "in");
     const shown = state === "in" || state === "post";
+    const line = (c: any): number[] => (Array.isArray(c.linescores) ? c.linescores.map((x: any) => Number(x?.value ?? x?.displayValue)).filter(Number.isFinite) : []);
     return [{
       gameId: Number(e.id), tip: typeof e.date === "string" ? e.date : null, phase, state,
       period: Number(status.period) || 0, clock: String(status.displayClock ?? ""), detail: String(status.type.shortDetail ?? ""),
       homeScore: shown ? score(home.score) : null, awayScore: shown ? score(away.score) : null,
+      line: shown ? [line(away), line(home)] : [[], []],
     }];
   });
 }
@@ -47,6 +49,13 @@ export function statusText(g: LiveGame): string | null {
     case "canceled": return "Canceled";
     default: return g.detail || "No result";
   }
+}
+
+/** Each side's part of all the points scored so far. It describes the score. It is not a chance of winning. Null until someone scores. */
+export function scoringShare(home: number | null, away: number | null): { home: number; away: number } | null {
+  if (home === null || away === null || home + away <= 0) return null;
+  const h = Math.round((1000 * home) / (home + away)) / 10;
+  return { home: h, away: Math.round((100 - h) * 10) / 10 };
 }
 
 /** Between tip-off and the final buzzer, breaks included. */

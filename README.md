@@ -19,6 +19,8 @@ Those six are the tabs at the bottom of the screen (`src/components/nav.tsx`). T
 
 **Live scores** come from ESPN's public scoreboard, which is free, undocumented and publishes no limits or push feed, so the site polls it. `src/lib/live-feed.ts` keeps one copy per browser tab for every page; `src/lib/live-source.ts` and the CDN keep one copy for all visitors. `nextPoll` in `src/lib/live.ts` sets the pace: 7 seconds during games, 15 seconds around tip-off, up to 5 minutes before that, and nothing once every game is over. Clocks are only ever shown as received. "Last updated" is ESPN's time, not ours. The browser polling counts towards Vercel's monthly request allowance (about 1,300 requests for each person watching a full game), so raise `LIVE_MS` if that runs short.
 
+**The Live Game Tracker** (Pro) sits on each game's own page once it starts. `/api/tracker/[id]` reads ESPN's file for that game, at most once every 8 seconds for all viewers of one server, and `src/lib/game-tracker.ts` works it into shooting, runs, ratings, players and sentences. Members' browsers ask every 12 seconds. The win probability graph is ESPN's, appears only after the game, and only if it covers every quarter and ends on the winner. **Scoring share** on live cards is each side's part of the points so far. It is not a win chance, and is labeled that way.
+
 - **Website**: Next.js, TypeScript, Tailwind CSS, Recharts
 - **Model and data jobs**: Python, logistic regression + XGBoost
 - **Storage**: Supabase, or plain JSON files if you skip it

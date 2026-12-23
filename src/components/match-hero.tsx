@@ -4,8 +4,8 @@ import type { CSSProperties } from "react";
 import type { Game, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
 import { confidence, gameDay, longDay, ordinal, split, time } from "@/lib/format";
-import { isLive, statusText } from "@/lib/live";
-import { LiveBadge, Points, Updated } from "./live-bits";
+import { isLive, scoringShare, statusText } from "@/lib/live";
+import { LiveBadge, Points, Share, Updated } from "./live-bits";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
 import { Back, Form, Outcome } from "./ui";
@@ -21,6 +21,7 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
   const p = g.homeProb;
   const odds = p === null ? null : split(p);
   const fav = p === null ? null : p >= 0.5 ? home : away;
+  const playing = !g.final && isLive(live), share = playing ? scoringShare(hs, as) : null;
   const vars = { "--a": c.away, "--h": c.home, "--ad": c.awayDeep, "--hd": c.homeDeep } as CSSProperties;
 
   const side = (t: Team, record: string, form: boolean[] | undefined, end: boolean) => (
@@ -46,13 +47,23 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
           <div className="rounded-2xl bg-night/70 px-2.5 py-3 text-center sm:px-6 sm:py-5">
             {hs !== null && as !== null ? (<>
               <div className="score flex items-center justify-center gap-1.5 text-2xl min-[400px]:text-3xl sm:gap-3 sm:text-6xl"><span className={as >= hs ? "" : "text-white/55"}><Points value={as} /></span><span className="text-xl text-white/50 sm:text-3xl">–</span><span className={hs >= as ? "" : "text-white/55"}><Points value={hs} /></span></div>
-              <div className="num mt-2 flex flex-col items-center justify-center gap-x-2 gap-y-1 text-[15px] sm:flex-row font-semibold">{!g.final && isLive(live) && <LiveBadge fresh={!feed.failed} />}<span className="whitespace-nowrap">{(live && statusText(live)) ?? "Final"}</span></div>
+              <div className="num mt-2 flex flex-col items-center justify-center gap-x-2 gap-y-1 text-[15px] sm:flex-row font-semibold">{playing && <LiveBadge fresh={!feed.failed} />}<span className="whitespace-nowrap">{(live && statusText(live)) ?? "Final"}</span></div>
             </>) : <><div className="score text-2xl sm:text-4xl">{(live && statusText(live)) ?? (started ? (live ? "Starting soon" : "Started") : time(g.tip).replace(" ET", ""))}</div>{!started && state === "pre" && <div className="mt-1 text-[14px] text-white/70">Eastern time</div>}</>}
           </div>
           {side(home, g.homeRecord, g.homeForm, true)}
         </div>
         {(state !== "pre" || feed.failed) && (feed.asOf || feed.failed) && <p className="mt-4 text-center text-[13px] text-white/75"><Updated live={feed} /></p>}
-        {p !== null ? (
+        {playing ? (
+          <div className="mt-5 rounded-2xl bg-night/70 p-4 sm:p-6">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <span className={`score text-[1.5rem] min-[360px]:text-[1.75rem] min-[400px]:text-[2rem] sm:text-7xl ${!share || share.away >= share.home ? "" : "text-white/55"}`}><Share value={share?.away ?? null} /></span>
+              <span className="text-center leading-tight whitespace-nowrap sm:pb-2"><span className="block text-[15px] font-bold min-[400px]:text-lg sm:text-2xl">Scoring share</span><span className="text-[14px] text-white/75 sm:text-[15px]">{share ? "of all points" : "from the first basket"}</span></span>
+              <span className={`score text-[1.5rem] min-[360px]:text-[1.75rem] min-[400px]:text-[2rem] sm:text-7xl ${!share || share.home >= share.away ? "" : "text-white/55"}`}><Share value={share?.home ?? null} /></span>
+            </div>
+            <ProbBar homeProb={share ? share.home / 100 : 0.5} homeColor={c.home} awayColor={c.away} height={20} />
+            <p className="mt-3 text-center text-[14px] text-white/80">{fav ? <>Pre-game pick: <b className="text-white">{fav.name}, {fav === home ? odds!.home : odds!.away} to win</b>. Scoring share is not a win chance.</> : "Scoring share describes the score. It is not a win chance."}</p>
+          </div>
+        ) : p !== null ? (
           <div className="mt-7 rounded-2xl bg-night/70 p-4 sm:p-6">
             <div className="mb-3 flex items-end justify-between gap-3">
               <span className={`score text-4xl min-[360px]:text-5xl sm:text-8xl ${fav === away ? "" : "text-white/55"}`}>{odds!.away}</span>

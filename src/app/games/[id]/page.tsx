@@ -4,12 +4,12 @@ import { AdvancedMatchup } from "@/components/advanced";
 import { HistoryChart, MarginChart, MatchRadar } from "@/components/charts";
 import { ProTag } from "@/components/me";
 import { MatchHero } from "@/components/match-hero";
-import { SectionTabs } from "@/components/section-tabs";
+import { GameTabs, LiveTracker } from "@/components/live-tracker";
 import { StatBars } from "@/components/stat-bars";
 import { TeamLogo } from "@/components/team-logo";
 import { Empty, Form, Panel, Section, statusColor } from "@/components/ui";
 import { deepColor, matchColors } from "@/lib/color";
-import { getGames, getMatchup, getTeam, getTeams } from "@/lib/data";
+import { getGames, getMatchup, getMeta, getTeam, getTeams } from "@/lib/data";
 import { day, stamp, wallClock } from "@/lib/format";
 import type { Factor, MatchPlayer, Meeting, RosterPlayer, Side, Team } from "@/lib/types";
 
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MatchupPage({ params }: Props) {
   const { doc, game: g, metrics, home, away, teams } = await load(params);
-  const [homeDoc, awayDoc] = await Promise.all([getTeam(home.slug), getTeam(away.slug)]);
+  const [homeDoc, awayDoc, meta] = await Promise.all([getTeam(home.slug), getTeam(away.slug), getMeta()]);
   const c = matchColors(home, away);
   const abbr = Object.fromEntries(teams.map((t) => [t.id, t.abbr]));
   const named = (s: Side) => s.recent.map((x) => ({ ...x, oppAbbr: abbr[x.opp] }));
@@ -51,8 +51,9 @@ export default async function MatchupPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <MatchHero game={g} home={home} away={away} now={new Date().toISOString()} />
-      <SectionTabs items={tabs} />
+      <GameTabs items={tabs} game={g} now={new Date().toISOString()} />
       <div className="space-y-14 pt-4">
+        <LiveTracker game={g} home={home} away={away} through={meta.dataThrough} now={new Date().toISOString()} />
         {hasPick && (
           <Section id="why" title={`Why the ${fav.name}${Math.max(g.homeProb!, 1 - g.homeProb!) < 0.55 ? ", just barely" : ""}`} note="Each bar is how many percentage points the pick would move without that factor.">
             <Factors factors={doc.factors} home={home} away={away} colors={c} />

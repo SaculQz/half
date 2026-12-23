@@ -7,8 +7,8 @@ import { ProTag, useMe } from "../me";
 import { call } from "../play/store";
 import { Section, Segmented } from "../ui";
 
-const PRO = ["Unlimited practice games", "Every past daily challenge", "Survival mode and custom quizzes", "Advanced matchup analysis before every game", "Full player percentiles and three-way comparisons", "Hidden Gems scouting reports to download", "Unlimited saved comparisons"];
-const FREE = ["Every matchup and win chance", "Standings and team pages", "Six daily games, streaks and badges", "The Hidden Gems list and written reports"];
+const PRO = ["Live Game Tracker: shooting, runs and every player as it happens", "Unlimited practice games", "Every past daily challenge", "Survival mode and custom quizzes", "Advanced matchup analysis before every game", "Full player percentiles and three-way comparisons", "Hidden Gems scouting reports to download", "Unlimited saved comparisons"];
+const FREE = ["Every matchup and win chance", "Live scores and game clocks", "Standings and team pages", "Six daily games, streaks and badges", "The Hidden Gems list and written reports"];
 const cell = (x: Cell) => (x === true ? <span className="text-xl font-extrabold text-good" role="img" aria-label="Included">✓</span> : x === false ? <span className="text-dim" role="img" aria-label="Not included">–</span> : x);
 
 export function Pricing() {
@@ -24,6 +24,7 @@ export function Pricing() {
     ["What happens to my things if I go back to Free?", "Your saved comparisons, trades, favorites and scores all stay. You just cannot add more than the Free plan allows until you have room."],
     ["How does canceling work?", "One button on your membership page. You keep Pro until the end of the time you paid for, and nothing renews after that."],
     ["Does Pro make the predictions better?", "No. Win chances and the record of past picks are the same for everyone. Pro adds depth and tools, not a better forecast."],
+    ["Are live scores faster with Pro?", "No. Scores and clocks update at the same speed for everyone. The Live Game Tracker adds the numbers behind the score."],
     ["Is this betting advice?", "No. Everything here is an estimate made for fun and curiosity, and it is wrong a lot, as the pick history shows."],
   ];
   return (

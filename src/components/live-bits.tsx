@@ -15,6 +15,9 @@ export function Points({ value, className = "" }: { value: number; className?: s
   return <span key={ups} className={`inline-block ${ups ? "score-up" : ""} ${className}`}>{value}</span>;
 }
 
+/** Swaps one true number for the next with a short fade. In-between values are never shown. */
+export const Share = ({ value }: { value: number | null }) => <span key={value ?? "none"} className="fade-in inline-block">{value === null ? "–" : `${value.toFixed(1)}%`}</span>;
+
 /** When the scores on screen were current, by the provider's clock. */
 export function Updated({ live, className = "" }: { live: FeedState; className?: string }) {
   if (live.failed) return <span role="status" className={`text-warn ${className}`}>{live.asOf ? `Reconnecting. Last updated ${clockTime(live.asOf)}` : "Live scores are unavailable. Trying again."}</span>;

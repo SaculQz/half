@@ -16,7 +16,7 @@ export const proOpen = () => process.env.PRO_OPEN !== "false";
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export async function handle(f: () => Promise<unknown>): Promise<Response> {
-  try { return Response.json(await f(), { headers: { "Cache-Control": "no-store" } }); }
+  try { const r = await f(); return r instanceof Response ? r : Response.json(r, { headers: { "Cache-Control": "no-store" } }); }
   catch (e) {
     if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
     if (e instanceof PlayError) return Response.json({ error: e.message }, { status: 400 });
