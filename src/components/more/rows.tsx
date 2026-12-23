@@ -19,13 +19,13 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { href: "/leaders", name: "Leaderboards", line: "This season’s leaders in eight stats", tint: "#ff8fc7", svg: art(<path d="M3 21v-6h6v6M9 21V8h6v13M15 21v-9h6v9M2 21h20M12 2.500v2" />) },
   ] },
   { title: "Yours", rows: [
-    { href: "/play/profile", name: "My Profile", line: "Level, badges and personal bests", tint: "#6ba0ff", svg: art(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4.500 4-6.500 8-6.500s7 2 8 6.500" /></>) },
+    { href: "/profile", name: "My Profile", line: "Level, badges and personal bests", tint: "#6ba0ff", svg: art(<><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4.500 4-6.500 8-6.500s7 2 8 6.500" /></>) },
     { href: "/account", name: "Favorites", line: "Teams and players you follow", note: "following", tint: "#ffc857", svg: art(<path d="M12 2.500l2.900 6.200 6.800.8-5 4.600 1.400 6.700L12 17.400l-6.100 3.400 1.400-6.700-5-4.600 6.800-.8z" />) },
     { href: "/account/saved", name: "Saved Trades and Comparisons", line: "Pick up where you left off", note: "saved", tint: "#5fe9cf", svg: art(<path d="M6 3h12v18l-6-4.500L6 21z" />) },
   ] },
   { title: "Membership and help", rows: [
     { href: "/account/membership", name: "Manage Membership", line: "Your plan and what it includes", note: "plan", tint: "#ffc857", svg: art(<path d="M3 7l4.500 4L12 4.500 16.500 11 21 7l-1.800 11H4.800zM5 21h14" />) },
-    { href: "/account/settings", name: "Settings", line: "Motion, saved data and account", tint: "#c0c5e4", svg: art(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.200" /><circle cx="9" cy="17" r="2.200" /></>) },
+    { href: "/account/settings", name: "Settings", line: "Profile, privacy, motion and account", tint: "#c0c5e4", svg: art(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.200" /><circle cx="9" cy="17" r="2.200" /></>) },
     { href: "/support", name: "Feedback & Support", line: "Quick answers, or report a problem", tint: "#ff8370", svg: art(<path d="M4 4h16v12h-8l-5 4.500V16H4zM8.500 8.500h7M8.500 12h4" />) },
   ] },
 ];

@@ -28,3 +28,13 @@ test("badges and practice", () => {
   assert.equal(p.playedToday.length, 6); assert.equal(p.dailies, 6);
   assert.equal(progress([extra(1)], T).streak, 0, "practice does not make a streak");
 });
+test("achievements count what they say, and stay once saved", () => {
+  const t = (i: number, x: Partial<Result>): Result => ({ mode: "trivia", round: `r-aaaa${i}`, day: null, score: 100, at: `${T}T18:00:00Z`, asked: 10, hits: 10, ...x });
+  const p = progress([...Array.from({ length: 10 }, (_, i) => t(i, {})), t(20, { mode: "career" }), t(21, { round: "2026-12-30" }), t(22, { round: "r-aaaa.c-draft" }), t(23, { mode: "survival", score: 4, asked: 5, hits: 4 })], T);
+  const b = (k: string) => p.badges.find((x) => x.key === k)!;
+  assert.equal(p.right, 124); assert.equal(p.asked, 125); assert.ok(b("nerd").earned);
+  assert.equal(b("historian").have, 2); assert.equal(b("allstar").have, 13); assert.equal(b("vault").have, 1); assert.equal(b("coach").have, 1);
+  const q = progress([], T, { week: "2026-12-30T00:00:00Z" }).badges.find((x) => x.key === "week")!;
+  assert.ok(q.earned); assert.equal(q.have, 0); assert.equal(q.at, "2026-12-30T00:00:00Z");
+  assert.equal(progress([{ ...day(T), score: 70 }], T).right, 7, "older rounds are worked out from the score");
+});

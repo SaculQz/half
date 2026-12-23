@@ -19,6 +19,8 @@ export function useFavorites() {
     set({ owner, fav: owner ? null : local(), error: null });
     if (owner) call<Favorites>("/api/favorites").then((fav) => { if (state.owner === owner) set({ fav }); }).catch((e) => set({ fav: NONE, error: (e as Error).message }));
   }, [ready, owner]);
+  // Signing up moves a guest's things into the account; this reads them again from there.
+  useEffect(() => { const again = () => { if (owner) call<Favorites>("/api/favorites").then((fav) => set({ fav })).catch(() => {}); }; addEventListener("halfcourt-moved", again); return () => removeEventListener("halfcourt-moved", again); }, [owner]);
   const toggle = async (kind: "team" | "player", ref: number) => {
     const k = kind === "team" ? "teams" : "players", now = state.fav ?? NONE, on = !now[k].includes(ref);
     const next = { ...now, [k]: on ? [...now[k], ref] : now[k].filter((x) => x !== ref) };

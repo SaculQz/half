@@ -14,9 +14,9 @@ export const within = (n: number, limit: number | null) => limit === null || n <
 const n = (x: number | null, unit = "") => (x === null ? "Unlimited" : `${x.toLocaleString("en-US")}${unit}`);
 export type Cell = string | boolean;
 /** The comparison table. Only things that exist on the site belong here. */
-export const compare = (free: Limits = DEFAULTS.free, pro: Limits = DEFAULTS.pro): { group: string; rows: [string, Cell, Cell][] }[] => [
+export const compare = (free: Limits = DEFAULTS.free, pro: Limits = DEFAULTS.pro, accounts = false): { group: string; rows: [string, Cell, Cell][] }[] => [
   { group: "Matchups and standings", rows: [["Pregame win chances, form, injuries and head-to-head", true, true], ["Live scores and game clocks", true, true], ["Live performance percentages", false, true], ["Live Game Tracker: momentum graphs, runs, players and win probability graphs", false, true], ["Standings and team pages", true, true], ["Advanced matchup analysis", false, true]] },
-  { group: "Games", rows: [["Six daily challenges, streaks and badges", true, true], ["Practice rounds", `${free.practice} a day`, n(pro.practice)], ["Custom quizzes", false, true], ["Archived challenges", false, true], ["Survival mode", false, true], ["Advanced personal stats", false, true]] },
+  { group: "Games", rows: [["Six daily challenges, streaks and badges", true, true], ["Practice rounds", `${free.practice} a day`, n(pro.practice)], ["Custom quizzes", false, true], ["Archived challenges", false, true], ...(accounts ? [["Profile, achievements and drawn avatars", true, true], ["Pro avatars and banners", false, true]] as [string, Cell, Cell][] : []), ["Survival mode", false, true], ["Advanced personal stats", false, true]] },
   { group: "Gems", rows: [["Gem list, scores and written reports", true, true], ["Full player percentiles", "Preview", true], ["Player comparison", "Two players", "Three, in full depth"], ["Saved comparisons", n(free.saved_comparison), n(pro.saved_comparison)], ["Scouting reports (PDF)", false, true]] },
   { group: "More", rows: [["Favorites", true, true], ["Personal dashboard", "Next games", true], ["Trade Lab", "Two teams", `Up to ${pro.trade_teams}, full report`], ["Saved trades", n(free.saved_trade), n(pro.saved_trade)]] },
 ];

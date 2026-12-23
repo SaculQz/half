@@ -88,3 +88,22 @@
 /* The same, chosen in Settings. */
 html.calm :is(*, *::before, *::after) { transition: none !important; animation: none !important; }
 html.calm .confetti { display: none; }
+
+/* The account window: a sheet from the bottom on phones, a card in the middle on wider screens. */
+.sheet { margin: auto auto 0; width: 100%; max-width: 100%; max-height: calc(100dvh - env(safe-area-inset-top) - 1rem); overflow: hidden; border: 1px solid var(--color-rule); border-bottom: 0; border-radius: 1.75rem 1.75rem 0 0; background: var(--color-panel); color: var(--color-ink); padding: 0; }
+.sheet[open] { animation: sheet-up 300ms cubic-bezier(.2,.8,.2,1); }
+.sheet::backdrop { background: #04050fcc; backdrop-filter: blur(6px); animation: page-in 200ms ease-out; }
+@media (width >= 40rem) { .sheet { margin: auto; width: 30rem; max-height: min(52rem, calc(100dvh - 3rem)); border-bottom: 1px solid var(--color-rule); border-radius: 1.75rem; } }
+@keyframes sheet-up { from { transform: translateY(2.5rem); opacity: 0; } }
+@keyframes slide-in { from { transform: translateX(1.25rem); opacity: 0; } }
+.slide-in { animation: slide-in 260ms cubic-bezier(.2,.8,.2,1); }
+@keyframes draw-ring { from { stroke-dashoffset: 516; } }
+.draw-ring { animation: draw-ring 1100ms cubic-bezier(.3,.7,.2,1) both; }
+@keyframes crown-in { 0% { transform: translateY(-1.5rem) rotate(-9deg) scale(.8); opacity: 0; } 60% { transform: translateY(.25rem) rotate(3deg) scale(1.04); opacity: 1; } }
+.crown-in { animation: crown-in 700ms cubic-bezier(.2,.8,.3,1) both; }
+@keyframes menu-in { from { transform: translateY(-.5rem) scale(.97); opacity: 0; } }
+.menu-in { animation: menu-in 160ms ease-out; transform-origin: top right; }
+html:has(.sheet[open]) { overflow: hidden; }
+/* A link inside a sentence that is easy to tap without pushing the lines apart. */
+.tap { position: relative; }
+.tap::after { content: ""; position: absolute; inset: -.65rem -.35rem; }

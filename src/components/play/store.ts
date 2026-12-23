@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { Result } from "@/lib/play/progress";
+import { progress, type Result } from "@/lib/play/progress";
 import { etDay } from "@/lib/play/rounds";
 import type { Action, Mode, State, View } from "@/lib/play/types";
 import { useMe } from "../me";
@@ -22,23 +22,25 @@ const call = async <T,>(url: string, json?: unknown): Promise<T> => {
 };
 export { call };
 
-export function useResults(): { results: Result[] | null; reload: () => void; error: string | null } {
+export function useResults(): { results: Result[] | null; /** Badges saved in the account, with the day each was earned. */ kept: Record<string, string>; reload: () => void; error: string | null } {
   const { me, ready } = useMe();
   const [results, setResults] = useState<Result[] | null>(null);
+  const [kept, setKept] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [n, setN] = useState(0);
   const name = me.user?.name;
   useEffect(() => {
     if (!ready) return;
-    if (!name) { setResults(load().results); return; }
+    if (!name) { setResults(load().results); setKept({}); return; }
     let on = true;
-    call<Result[]>("/api/play/history").then((r) => on && (setResults(r), setError(null))).catch((e) => on && setError(e.message));
+    call<{ results: Result[]; saved: Record<string, string> }>("/api/play/history").then((r) => on && (setResults(r.results), setKept(r.saved), setError(null))).catch((e) => on && setError(e.message));
     return () => { on = false; };
   }, [ready, name, n]);
-  return { results, error, reload: useCallback(() => setN((x) => x + 1), []) };
+  useEffect(() => { const again = () => setN((x) => x + 1); addEventListener("halfcourt-moved", again); return () => removeEventListener("halfcourt-moved", again); }, []);
+  return { results, kept, error, reload: useCallback(() => setN((x) => x + 1), []) };
 }
 
-interface Reply { view: View; state: State; saved: boolean; daily: boolean }
+interface Reply { view: View; state: State; saved: boolean; daily: boolean; earned?: string[] }
 export function useRound(mode: Mode, round: string) {
   const { me, ready } = useMe();
   const [view, setView] = useState<View | null>(null);
@@ -48,9 +50,10 @@ export function useRound(mode: Mode, round: string) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [fresh, setFresh] = useState(false);          // finished just now, not on an earlier visit
+  const [earned, setEarned] = useState<string[]>([]); // badges from the round just finished
   const k = `${mode}|${round}`, member = Boolean(me.user);
   const open = useCallback(async () => {
-    setProblem(null); setView(null); setFresh(false);
+    setProblem(null); setView(null); setFresh(false); setEarned([]);
     const mine = member ? undefined : load().open[k];
     try { const r = await call<Reply>("/api/play", { mode, round, state: mine }); setView(r.view); setState(r.state); setSaved(r.saved); }
     catch (e) {
@@ -65,10 +68,11 @@ export function useRound(mode: Mode, round: string) {
     setBusy(true); setNote(null);
     try {
       const r = await call<Reply>("/api/play", { mode, round, action, state: member ? undefined : state });
-      setView(r.view); setState(r.state); setSaved(r.saved); setFresh(r.view.done);
+      setView(r.view); setState(r.state); setSaved(r.saved); setFresh(r.view.done); if (r.earned?.length) setEarned(r.earned);
       if (!r.saved) {
         const b = load();
-        const results = r.view.done && !b.results.some((x) => x.mode === mode && x.round === round) ? [{ mode, round, day: round === etDay() ? round : null, score: r.view.score, at: new Date().toISOString(), moves: r.state.moves.length }, ...b.results].slice(0, 3000) : b.results;
+        const results = r.view.done && !b.results.some((x) => x.mode === mode && x.round === round) ? [{ mode, round, day: round === etDay() ? round : null, score: r.view.score, at: new Date().toISOString(), moves: r.state.moves.length, hits: r.view.marks.filter((m) => m === "hit").length, asked: r.view.marks.length }, ...b.results].slice(0, 3000) : b.results;
+        if (results !== b.results) { const had = new Set(progress(b.results, etDay()).badges.filter((x) => x.earned).map((x) => x.key)); setEarned(progress(results, etDay()).badges.filter((x) => x.earned && !had.has(x.key)).map((x) => x.key)); }
         const keys = Object.keys(b.open).filter((x) => x !== k).slice(-60);
         store({ open: { ...Object.fromEntries(keys.map((x) => [x, b.open[x]])), [k]: r.state }, results });
       }
@@ -80,7 +84,25 @@ export function useRound(mode: Mode, round: string) {
       return null;
     } finally { setBusy(false); }
   }, [busy, mode, round, member, state, k, open]);
-  return { view, problem, note, setNote, busy, saved, fresh, send, retry: open };
+  return { view, problem, note, setNote, busy, saved, fresh, earned, send, retry: open };
+}
+
+const FAVS = "halfcourt-favorites-1", SAVES = "halfcourt-saves-1";
+const read = (k: string) => { try { return JSON.parse(localStorage.getItem(k) ?? "null"); } catch { return null; } };
+/** What a guest has done on this device that an account could take over. */
+export function guestThings() {
+  const b = load(), open = Object.fromEntries(Object.entries(b.open).filter(([, s]) => s.moves?.length)), f = read(FAVS), saves = read(SAVES), teams = Array.isArray(f?.teams) ? f.teams : [], players = Array.isArray(f?.players) ? f.players : [];
+  return { open, at: Object.fromEntries(b.results.map((r) => [`${r.mode}|${r.round}`, r.at])), teams, players, saves: Array.isArray(saves) ? saves : [], rounds: Object.keys(open).length, any: Object.keys(open).length + teams.length + players.length + (Array.isArray(saves) ? saves.length : 0) > 0 };
+}
+/** Moves it into the account. The server replays every round, then this device forgets what was taken over. */
+export async function bringOver(): Promise<{ rounds: number; kept: number } | null> {
+  const g = guestThings();
+  if (!g.any) return null;
+  const r = await call<{ rounds: number; kept: number }>("/api/profile/import", { open: g.open, at: g.at, teams: g.teams, players: g.players, saves: g.saves });
+  const b = load(); store({ open: {}, results: b.results.filter((x) => !(`${x.mode}|${x.round}` in g.open)) });
+  try { localStorage.removeItem(FAVS); localStorage.removeItem(SAVES); } catch { /* storage is blocked, so there was nothing there */ }
+  dispatchEvent(new Event("halfcourt-moved"));
+  return r;
 }
 
 export type NameRow = [number, string, number, number];

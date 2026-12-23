@@ -71,21 +71,42 @@ The model retrains by itself when a new season starts.
 
 From then on GitHub updates the data hourly from morning to night (Eastern) and commits it, and Vercel redeploys. Git history doubles as a public record of the forecasts.
 
-## 3. Turn on accounts and leaderboards
+## 3. Turn on accounts
 
-The games work without this. Progress is then kept on each visitor's own device, and there are no leaderboards.
+The site works without this. Progress is then kept on each visitor's own device, and the Sign In window says accounts are not open yet. Everything below is free, apart from a mail service that needs a domain name for good delivery.
 
-1. Create a free project at supabase.com.
-2. Open **SQL Editor**. Paste `supabase/migrations/0001_init.sql` and run it, then do the same with `0002_play.sql` and `0003_members.sql`, in that order.
-3. In **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's free mail service sends only a few messages an hour, so leave it on only if you connect your own mail service.
-4. In **Project Settings > API Keys**, copy the project URL, the publishable key and the secret key.
-5. In Vercel, **Settings > Environment Variables**, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`, mark the last one **Sensitive**, then redeploy.
+**A. The database**
 
-6. In Supabase, **Authentication > URL Configuration**, set the Site URL to your site's address and add `https://YOUR-SITE/api/auth/callback` to the redirect list. Password resets and Google sign-in need this.
+1. Create a free project at supabase.com. Pick a region close to Vercel's (US East by default).
+2. Open **SQL Editor** and run the files in `supabase/migrations/` one at a time, in order: `0001_init.sql`, `0002_play.sql`, `0003_members.sql`, `0004_accounts.sql`.
 
-**Google sign-in (optional, free).** In Google Cloud Console create an OAuth client of type "Web application" with `https://YOUR-PROJECT.supabase.co/auth/v1/callback` as its redirect address. Paste its ID and secret into Supabase under **Authentication > Sign In / Providers > Google**. The button appears on the site by itself within ten minutes.
+**B. Connect the site**
 
-Type the secret key into Vercel only. Never put it in a file or in chat.
+3. In **Project Settings > API Keys**, copy the project URL, the publishable key (`sb_publishable_...`) and a secret key (`sb_secret_...`). The new kind of key is needed for step 8.
+4. In Vercel, **Settings > Environment Variables**, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`. Mark the last one **Sensitive**, then redeploy. Type the secret key into Vercel only, never in a file or in chat.
+5. In Supabase, **Authentication > URL Configuration**, set the Site URL to your site's address and add `https://YOUR-SITE/api/auth/callback` to the redirect list.
+
+**C. Email**
+
+6. Supabase's own mail service sends only to members of your Supabase team, and two messages an hour. It is enough to try things yourself. For real visitors, connect a mail service under **Authentication > Emails > SMTP Settings** (Resend and Brevo have free plans).
+7. Then, under **Authentication > Emails > Templates**, paste the three files from `supabase/templates/` into **Confirm signup**, **Reset password** and **Change email address**. They add a code people can type, and links that work on any device. The stock emails work too, but their links only sign people in when opened within five minutes in the same browser.
+
+Under **Authentication > Sign In / Providers > Email**, keep **Confirm email** and **Secure email change** on, and set the minimum password length to 8.
+
+**D. Protection**
+
+8. In **Authentication > Rate Limits**, turn on **Enable IP address forwarding**. Without it Supabase counts every visitor as one person, because all sign-ins come through the site's server. The site also has limits of its own.
+
+**E. Google and Apple (optional).** The buttons appear by themselves within ten minutes of switching a provider on in Supabase.
+
+- **Google, free**: in Google Cloud Console create an OAuth client of type "Web application" with `https://YOUR-PROJECT.supabase.co/auth/v1/callback` as its redirect address. Paste its ID and secret into Supabase under **Authentication > Sign In / Providers > Google**.
+- **Apple**: needs a paid Apple Developer membership ($99 a year). Leave it off unless you have one.
+
+**Where things are kept.** Passwords, sessions and email addresses live in Supabase Auth. Profiles, pictures, badges and results live in tables with row level security on and no policy for visitors, so only the site's server can reach them, after checking who is asking. Sessions are cookies that scripts on the page cannot read.
+
+**Achievements** are listed in `src/lib/play/progress.ts` and saved in the `achievements` table the moment they are earned. The server can add them but not remove them.
+
+**Guest progress** moves into a new account when someone finishes signing up. Every round is replayed on the server first. It counts for streaks, badges and history, and never for leaderboards, because a guest can start a round over.
 
 **How cheating is prevented.** Answers stay on the server until they are earned. For members every move is checked and stored by the server, the score is worked out there, and the database allows one result per person per round. Visitors cannot read or write any of these tables.
 
@@ -105,7 +126,7 @@ To try accounts on your own computer without a project, run `node supabase/tests
 - **Who has Pro** is decided by the database function `plan_of` and checked by the server on every request. The browser is never asked.
 - **Limits** are rows in the `plan_limits` table: null is unlimited, 0 is not included. If you change one, change the same number in `src/lib/plans.ts`, which the pricing page and signed-out visitors use.
 - **Payments** go through one file, `src/lib/billing.ts`. Only a test provider exists: no card, no money, and it refuses to run on the live site. A real provider would be added there and would report to `/api/billing/webhook` with signed messages.
-- **To try it**: start `MOCK_SQL=1 node supabase/tests/mock-supabase.mjs`, then the site with the settings at the top of that file plus `PRO_OPEN=false` and `BILLING_TEST=true`. Make an account and use the buttons on `/account/membership`.
+- **To try it**: start `MOCK_SQL=1 node supabase/tests/mock-supabase.mjs`, then the site with the settings at the top of that file plus `PRO_OPEN=false` and `BILLING_TEST=true`. Make an account (messages appear at `http://localhost:54321/mail`) and use the buttons on `/account/membership`.
 - **What it cannot do**: this repository is public, so the data files in it can be read on GitHub by anyone. Make the repository private before charging for access to them.
 
 No payment system is connected. To give someone Pro by hand, run `update profiles set plan = 'pro' where username = 'Name';` in the SQL editor.

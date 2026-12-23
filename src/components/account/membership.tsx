@@ -6,7 +6,8 @@ import { dollars } from "@/lib/plans";
 import { ProTag, useMe } from "../me";
 import { call } from "../play/store";
 import { Section } from "../ui";
-import { AccountForm, mainButton } from "./sign-in";
+import { main as mainButton } from "../auth/fields";
+import { JoinCard } from "../auth/menu";
 
 const EVENTS = [["started", "Payment succeeds"], ["renewed", "Renews"], ["payment_failed", "Payment fails"], ["ended", "Ends now"]] as const;
 export function MembershipPage() {
@@ -32,7 +33,7 @@ export function MembershipPage() {
           <Link href="/pricing" className="rounded-full bg-white/15 px-6 py-3 font-bold hover:bg-white/25">Compare Free and Pro</Link></div>
         {msg && <p role="status" className="mt-4 font-semibold">{msg}</p>}
       </section>
-      {me.accounts && !me.user && <Section title="Sign in to see your membership"><AccountForm /></Section>}
+      <JoinCard title="Sign in to see your membership">Your plan belongs to your account.</JoinCard>
       {me.billingTest && me.user && <Section title="Developer: test payments" note="Shown only on test copies of the site. No card, no money. Each button sends the same signed message a payment company would."><div className="flex flex-wrap gap-2">{EVENTS.map(([k, l]) => <button key={k} type="button" disabled={busy} onClick={() => void act({ action: "simulate", kind: k, period: m?.period ?? "month" }, `Sent: ${l.toLowerCase()}.`)} className="rounded-full bg-raised px-5 py-2.5 font-bold hover:bg-line">{l}</button>)}</div></Section>}
     </div>
   );

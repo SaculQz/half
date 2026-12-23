@@ -1,19 +1,25 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import type { Prefs, Show } from "@/lib/account/rules";
 import { DEFAULTS, type Limits, type Prices } from "@/lib/plans";
 
 export interface Membership { status: "active" | "past_due" | "canceled" | "expired"; period: "month" | "year"; provider: "test" | "stripe"; until: string; ends: boolean; since: string }
-export interface Me { accounts: boolean; google: boolean; user: { name: string; plan: "free" | "pro"; code: string; membership: Membership | null } | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
-const NOBODY: Me = { accounts: false, google: false, user: null, proOpen: true, pro: true, limits: DEFAULTS.pro, prices: { month: 999, year: 7999 }, billingTest: false };
-const Ctx = createContext<{ me: Me; ready: boolean; refresh: () => Promise<void> }>({ me: NOBODY, ready: false, refresh: async () => {} });
+export interface User {
+  /** The @username, which other people may see. */ name: string; shown: string; first: string | null; email: string; pending: string | null; /** Signs in with a password, and not only with Google or Apple. */ password: boolean;
+  plan: "free" | "pro"; code: string; membership: Membership | null; avatar: string; photo: string | null; banner: string; team: number | null; open: boolean; boards: boolean; show: Show; prefs: Prefs; asks: number; since: string; done: boolean; intro: boolean;
+}
+export interface Me { accounts: boolean; google: boolean; apple: boolean; user: User | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
+const NOBODY: Me = { accounts: false, google: false, apple: false, user: null, proOpen: true, pro: true, limits: DEFAULTS.pro, prices: { month: 999, year: 7999 }, billingTest: false };
+const Ctx = createContext<{ me: Me; ready: boolean; refresh: () => Promise<Me | null> }>({ me: NOBODY, ready: false, refresh: async () => null });
 export const useMe = () => useContext(Ctx);
 
 export function MeProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me>(NOBODY);
   const [ready, setReady] = useState(false);
   const refresh = useCallback(async () => {
-    try { const r = await fetch("/api/me", { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* offline: carry on as a guest */ } finally { setReady(true); }
+    try { const r = await fetch("/api/me", { cache: "no-store" }); if (r.ok) { const m = (await r.json()) as Me; setMe(m); return m; } } catch { /* offline: carry on as a guest */ } finally { setReady(true); }
+    return null;
   }, []);
   useEffect(() => { void refresh(); try { document.documentElement.classList.toggle("calm", localStorage.getItem("halfcourt-calm-1") === "1"); } catch { /* storage is blocked */ } }, [refresh]);
   // ?as=free shows the site as a free member sees it, for this tab. It can only take access away; the server still decides what anyone gets.

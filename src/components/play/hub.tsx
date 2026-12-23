@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { progress } from "@/lib/play/progress";
 import { addDays, etDay, FIRST_DAY, INFO } from "@/lib/play/rounds";
 import { MODES } from "@/lib/play/types";
+import { useAuth } from "../auth/host";
 import { ProTag, useMe } from "../me";
 import { Panel, Section } from "../ui";
 import { BadgeArt, GameArt } from "./art";
@@ -18,7 +19,7 @@ export function Level({ xp, level, into, span }: { xp: number; level: number; in
 const EXTRA = [["/play/practice", "Practice", "Extra rounds, and quizzes you set up yourself", "#ff6b57"], ["/play/survival", "Survival", "Trivia until you miss", "#ffd84a"], ["/play/archive", "Archive", "Play the days you missed", "#b57bff"]] as const;
 
 interface Top { off?: boolean; rows: { rank: number; name: string; score: number; me: boolean }[] }
-function TopToday({ accounts, ready, signedIn }: { accounts: boolean; ready: boolean; signedIn: boolean }) {
+function TopToday({ accounts, ready, signedIn, onJoin }: { accounts: boolean; ready: boolean; signedIn: boolean; onJoin: () => void }) {
   const [b, setB] = useState<Top | null>(null), [bad, setBad] = useState(false);
   useEffect(() => { if (accounts) call<Top>("/api/play/board?range=day").then(setB).catch(() => setBad(true)); }, [accounts]);
   return (
@@ -27,16 +28,16 @@ function TopToday({ accounts, ready, signedIn }: { accounts: boolean; ready: boo
         : bad ? <p className="mt-2 text-warn">The leaderboard could not be loaded. Try again in a moment.</p>
         : !b!.rows.length ? <p className="mt-2 text-soft">Nobody has finished a game today. First place is open.</p>
         : <ol className="num mt-3">{b!.rows.slice(0, 5).map((r) => <li key={r.name} className="flex items-center gap-3 border-t border-line py-2 first:border-0"><span className="score w-7 text-xl text-warn">{r.rank}</span><span className="min-w-0 flex-1 truncate font-bold">{r.name}{r.me && " (you)"}</span><span className="score text-xl">{r.score}</span></li>)}</ol>}
-      {ready && accounts && !signedIn && <p className="mt-3 text-[15px] text-soft"><Link href="/account" className="link">Make a free account</Link> to get on the board.</p>}</Panel>
+      {ready && accounts && !signedIn && <p className="mt-3 text-[15px] text-soft"><button type="button" onClick={onJoin} className="link tap font-bold">Create a free account</button> to get on the board.</p>}</Panel>
   );
 }
 
 export function Hub() {
   const { me, ready } = useMe();
-  const { results, error } = useResults();
+  const { results, kept, error } = useResults(), { ask } = useAuth();
   const [now, setNow] = useState<{ day: string; left: string } | null>(null);
   useEffect(() => { const t = () => setNow({ day: etDay(), left: left() }); t(); const i = setInterval(t, 20_000); return () => clearInterval(i); }, []);
-  const p = results && now ? progress(results, now.day) : null;
+  const p = results && now ? progress(results, now.day, kept) : null;
   const scored = Object.fromEntries((results ?? []).filter((r) => now && r.day === now.day).map((r) => [r.mode, r.score]));
   const n = Object.keys(scored).length, total = Object.values(scored).reduce((a, b) => a + b, 0);
   return (
@@ -51,6 +52,7 @@ export function Hub() {
           {now && <p className="sm:ml-auto sm:text-right"><span className="score block text-[1.750rem] whitespace-nowrap sm:text-5xl">{now.left}</span><span className="text-white/85">to new games</span></p>}
         </div>
         {p && <div className="mt-5 flex"><Level {...p} /></div>}
+        {p && now && p.streak > 0 && !p.playedToday.length && (!me.user || me.user.prefs.streak) && <p className="num mt-4 w-fit rounded-xl bg-night/60 px-4 py-2.5 font-semibold">Play any daily in the next {now.left} to keep your {p.streak}-day streak.</p>}
         {error && <p className="mt-4 rounded-xl bg-night/60 px-4 py-3">{error}</p>}
       </section>
       <section aria-label="Today's challenges" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">{MODES.map((m) => { const i = INFO[m], s = scored[m]; return (
@@ -59,10 +61,10 @@ export function Hub() {
           <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 sm:flex-row sm:items-end sm:p-5"><div><h2 className="!text-lg sm:!text-2xl">{i.name}</h2><p className="text-[14px] leading-snug text-white/90 sm:text-base">{i.line}</p></div>
             {s !== undefined ? <span className="num flex items-baseline justify-center gap-1.5 rounded-2xl bg-night/75 px-4 py-2" aria-label={`You scored ${s}`}><span className="score text-2xl sm:text-3xl">{s}</span><span className="text-[13px] text-white/75">pts</span></span> : <span className="rounded-full bg-white px-5 py-2 text-center text-[17px] font-extrabold text-[#0a0d20]">Play</span>}</div></Link>); })}</section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="flex flex-col p-5"><div className="flex items-baseline justify-between gap-3"><h2>Achievements</h2><Link href="/play/profile" className="link text-[15px] font-semibold">Your progress</Link></div>
+        <Panel className="flex flex-col p-5"><div className="flex items-baseline justify-between gap-3"><h2>Achievements</h2><Link href="/profile#badges" className="link text-[15px] font-semibold">Your progress</Link></div>
           <p className="num mt-1 text-[15px] text-dim">{p ? `${p.badges.filter((b) => b.earned).length} of ${p.badges.length} badges earned` : "Loading your badges"}</p>
           <ul className="mt-4 grid grid-cols-4 gap-2">{p && [...p.badges].sort((a, b) => Number(b.earned) - Number(a.earned) || b.have / b.need - a.have / a.need).slice(0, 4).map((b) => <li key={b.key} className="flex flex-col items-center text-center"><BadgeArt id={b.key} earned={b.earned} size={58} /><span className={`mt-1 text-[13px] leading-tight font-bold ${b.earned ? "" : "text-soft"}`}>{b.name}</span>{!b.earned && <span className="num text-[12px] text-dim">{Math.min(b.have, b.need)} of {b.need}</span>}</li>)}</ul></Panel>
-        <TopToday accounts={me.accounts} ready={ready} signedIn={Boolean(me.user)} />
+        <TopToday accounts={me.accounts} ready={ready} signedIn={Boolean(me.user)} onJoin={() => ask("signup", "Leaderboards need a name to put on the board.")} />
       </div>
       <Section title="Keep playing" note={<>Beyond the daily six. <ProTag /></>}><div className="grid gap-3 sm:grid-cols-3">{EXTRA.map(([href, name, line, color]) => <Link key={href} href={href} className="card flex items-center gap-4 rounded-2xl border border-line bg-panel p-4" style={{ ["--a" as string]: color, ["--h" as string]: color, background: `linear-gradient(110deg, color-mix(in oklab, ${color} 30%, var(--color-panel)), var(--color-panel) 70%)` }}><span className="min-w-0 flex-1"><span className="block text-lg font-extrabold">{name}</span><span className="block text-[15px] text-soft">{line}</span></span><span aria-hidden className="text-2xl text-white/60">›</span></Link>)}</div></Section>
       <p className="max-w-3xl text-[15px] text-dim">Every question and answer comes from official NBA records from 1996–97 to 2025–26. Points, XP and badges are for fun and have no cash value.</p>

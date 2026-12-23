@@ -11,7 +11,7 @@ const TABS: { href: string; label: string; color: string; also: string[]; svg: R
   { href: "/gems", label: "Gems", color: "#5fe9cf", also: [], svg: icon(<path d="M6 4h12l4 6-10 11L2 10zM2 10h20M9 4l-2 6 5 11 5-11-2-6" />) },
   { href: "/play", label: "Games", color: "#ff8370", also: [], svg: icon(<><path d="M7.500 6.500h9a5.500 5.500 0 0 1 5.400 4.600l.9 5.100a2.400 2.400 0 0 1-4.200 2l-2-2.400H7.400l-2 2.400a2.400 2.400 0 0 1-4.200-2l.9-5.100a5.500 5.500 0 0 1 5.400-4.600z" /><path d="M8 9.500v3M6.500 11h3M15.200 11h.01M17.700 11h.01" /></>) },
   { href: "/pricing", label: "Free & Pro", color: "#ffc857", also: [], svg: icon(<path d="M3 7l4.500 4L12 4.500 16.500 11 21 7l-1.800 11H4.800zM5 21h14" />) },
-  { href: "/more", label: "More", color: "#ff8fc7", also: ["/trade", "/compare", "/players", "/teams/directory", "/history", "/leaders", "/support", "/account", "/play/profile", "/play/leaderboard"], svg: icon(<><rect x="3.5" y="3.5" width="7" height="7" rx="2.2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2.2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2.2" /><path d="M17 14v6M14 17h6" /></>) },
+  { href: "/more", label: "More", color: "#ff8fc7", also: ["/trade", "/compare", "/players", "/teams/directory", "/history", "/leaders", "/support", "/account", "/profile", "/u", "/confirm", "/terms", "/privacy", "/play/leaderboard"], svg: icon(<><rect x="3.5" y="3.5" width="7" height="7" rx="2.2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2.2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2.2" /><path d="M17 14v6M14 17h6" /></>) },
 ];
 const within = (path: string, base: string) => (base === "/" ? path === "/" : path === base || path.startsWith(`${base}/`));
 

@@ -12,15 +12,13 @@ import { call } from "../play/store";
 import { TeamLogo } from "../team-logo";
 import { plain } from "../trade/picker";
 import { Section, statusColor } from "../ui";
-import { AccountForm } from "./sign-in";
+import { JoinCard } from "../auth/menu";
 
-const SAY: Record<string, string> = { google: "Google sign-in is not available right now. Use your email instead.", link: "That sign-in link did not work. It may have expired, or been opened in a different browser. Try again." };
 export function Overview({ teams, players }: { teams: Team[]; players: { id: number; name: string; team: number }[] }) {
   const { me, ready } = useMe(), { fav, toggle, error } = useFavorites();
   const by = useMemo(() => Object.fromEntries(teams.map((t) => [t.id, t])) as Record<number, Team>, [teams]);
-  const [data, setData] = useState<Dashboard | null>(null), [bad, setBad] = useState<string | null>(null), [q, setQ] = useState(""), [pick, setPick] = useState(false), [problem, setProblem] = useState<string | null>(null), [reset, setReset] = useState(false);
+  const [data, setData] = useState<Dashboard | null>(null), [bad, setBad] = useState<string | null>(null), [q, setQ] = useState(""), [pick, setPick] = useState(false);
   const key = fav ? `${fav.teams.join(",")}|${fav.players.join(",")}` : null;
-  useEffect(() => { const p = new URLSearchParams(location.search); setProblem(SAY[p.get("problem") ?? ""] ?? null); setReset(p.get("reset") === "1"); }, []);
   useEffect(() => {
     if (!fav || (!fav.teams.length && !fav.players.length)) { setData(null); return; }
     let on = true;
@@ -32,9 +30,7 @@ export function Overview({ teams, players }: { teams: Team[]; players: { id: num
   const empty = !fav.teams.length, open = pick || empty;
   return (
     <div className="space-y-12">
-      {problem && <p role="alert" className="rounded-2xl border border-warn/60 bg-panel p-4 font-semibold text-warn">{problem}</p>}
-      {reset && me.user && <p className="rounded-2xl border border-blue/60 bg-panel p-4 text-lg">You are signed in. <Link href="/account/settings" className="link font-bold">Set your new password</Link></p>}
-      {me.accounts && !me.user && <Section title="Make it yours" note="A free account keeps your teams, trades and game scores on every device."><AccountForm /></Section>}
+      <JoinCard title="Make it yours">A free account keeps your teams, trades and game scores on every device.</JoinCard>
       <Section title="Your teams" note={me.user ? undefined : "Kept on this device."} action={(!empty || pick) && <button type="button" onClick={() => setPick(!pick)} aria-expanded={open} className="rounded-full bg-raised px-5 py-2.5 font-bold hover:bg-line">{pick ? "Done" : "Change teams"}</button>}>
         {error && <p role="alert" className="mb-3 font-semibold text-warn">{error}</p>}
         {open && <div className="mb-5 rounded-3xl border border-line bg-panel p-4"><p className="mb-3 font-bold">Tap the teams you follow</p><div className="grid grid-cols-6 gap-2 sm:grid-cols-10 lg:grid-cols-[repeat(15,minmax(0,1fr))]">{[...teams].sort((a, b) => a.name.localeCompare(b.name)).map((t) => { const on = fav.teams.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} aria-label={t.fullName} title={t.fullName} onClick={() => { setPick(true); void toggle("team", t.id); }} className={`grid place-items-center rounded-2xl py-2 ${on ? "bg-white/20 ring-2 ring-white" : "bg-night/60 opacity-75 hover:opacity-100"}`}><TeamLogo team={t} size={38} className="max-sm:!h-8 max-sm:!w-8" /></button>; })}</div></div>}

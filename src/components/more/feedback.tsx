@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { field, mainButton } from "../account/sign-in";
+import { main as mainButton } from "../auth/fields";
+const field = "mt-1 block w-full rounded-xl border border-line bg-night px-4 py-3 text-[16px] text-ink";
 import { Segmented } from "../ui";
 
 const KINDS = { problem: "Something is wrong", idea: "An idea" } as const;

@@ -17,7 +17,7 @@ export function useSaves(kind: SaveKind) {
   const load = useCallback(async () => {
     try { setItems(mine ? (await call<Saved[]>("/api/saves")).filter((x) => x.kind === kind) : local().filter((x) => x.kind === kind)); } catch (e) { setError((e as Error).message); setItems([]); }
   }, [mine, kind]);
-  useEffect(() => { if (ready) void load(); }, [ready, load]);
+  useEffect(() => { if (ready) void load(); addEventListener("halfcourt-moved", load); return () => removeEventListener("halfcourt-moved", load); }, [ready, load]);
   const write = (all: Saved[]) => { try { localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch { setError("This browser is not letting the site save anything."); return false; } };
   const save = async (title: string, query: string): Promise<boolean> => {
     setError(null);
