@@ -89,7 +89,7 @@ The site works without this. Progress is then kept on each visitor's own device,
 **C. Email**
 
 6. Supabase's own mail service sends only to members of your Supabase team, and two messages an hour. It is enough to try things yourself. For real visitors, connect a mail service under **Authentication > Emails > SMTP Settings** (Resend and Brevo have free plans).
-7. Then, under **Authentication > Emails > Templates**, paste the three files from `supabase/templates/` into **Confirm signup**, **Reset password** and **Change email address**. They add a code people can type, and links that work on any device. The stock emails work too, but their links only sign people in when opened within five minutes in the same browser.
+7. Then, under **Authentication > Emails > Templates**, paste the three files from `supabase/templates/` into **Confirm signup**, **Reset password** and **Change email address**. They add a code people can type, and links that work on any device. Then set `EMAIL_CODES=true` in Vercel so the site asks for the code. New free projects can only edit these templates after connecting a mail service. The stock emails work too, but their links only sign people in when opened within five minutes in the same browser.
 
 Under **Authentication > Sign In / Providers > Email**, keep **Confirm email** and **Secure email change** on, and set the minimum password length to 8.
 
@@ -119,6 +119,7 @@ To try accounts on your own computer without a project, run `node supabase/tests
 | `PRO_OPEN=false` | Enforces the Free and Pro split. Until you set it, Pro features are open to everyone |
 | `PRICE_MONTHLY`, `PRICE_YEARLY` | Prices in cents. Default 999 and 7999 |
 | `BILLING_TEST=true` | Pretend payments, for a copy of the site on your computer or a Vercel preview. Ignored on the live site |
+| `EMAIL_CODES=true` | Shows a box for the code in confirmation emails. Set it once the templates in `supabase/templates/` are in use |
 | `SITE_DATA=supabase` | Also serves forecasts and pages from the database instead of the files in this repository. Needs `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as GitHub Actions secrets and one successful update first |
 
 ### Membership

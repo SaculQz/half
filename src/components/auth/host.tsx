@@ -14,7 +14,7 @@ import { ProIntro } from "./intro";
 import { Avatar, useTeams } from "./look";
 
 type View = "signin" | "signup" | "sent" | "reset" | "resetsent" | "newpassword" | "profile" | "team" | "welcome" | "intro" | "off";
-type Said = "done" | "newpassword" | "again" | "email" | "halfway" | "badlink" | "stopped" | "other" | "off";
+type Said = "done" | "newpassword" | "again" | "email" | "halfway" | "confirmed" | "badlink" | "stopped" | "other" | "off";
 interface Auth { /** Opens the sign-in window. `why` is one line about what an account adds here. */ ask: (view?: "signin" | "signup" | "reset", why?: string) => void; /** Carries on after a link or code was accepted. */ land: (said: Said) => Promise<void>; /** Carries on with setting up the profile. */ finish: () => void; toast: (s: string) => void }
 const Ctx = createContext<Auth>({ ask: () => {}, land: async () => {}, finish: () => {}, toast: () => {} });
 export const useAuth = () => useContext(Ctx);
@@ -60,7 +60,8 @@ export function AuthHost({ children }: { children: ReactNode }) {
     if (said === "other") return toast("That was a different account, so nothing was changed.");
     if (said === "stopped") return toast("Sign-in was canceled.");
     if (said === "off") return toast("That way of signing in is not available. Use your email instead.");
-    setNote("That link has expired, was already used, or was opened in a different browser. If you were confirming your email, try signing in: it may have worked."); go("signin");
+    if (said === "confirmed") { setNote("Your email is confirmed. This is a different browser from the one you started in, so sign in here to carry on, or go back to the other one. Setting a new password? Ask for the link again from this browser."); return go("signin"); }
+    setNote("That link has expired or was already used. If you were confirming your email, sign in below: it may already be done."); go("signin");
   }, [arrive, refresh, go, toast]);
   const landed = useRef(false);
   useEffect(() => { // back from an email link, Google or Apple
@@ -68,7 +69,7 @@ export function AuthHost({ children }: { children: ReactNode }) {
     const u = new URL(location.href), said = u.searchParams.get("auth");
     if (!said) return;
     u.searchParams.delete("auth"); history.replaceState(history.state, "", u.pathname + u.search + u.hash);
-    if (["done", "newpassword", "again", "email", "halfway", "badlink", "stopped", "other", "off"].includes(said)) void land(said as Said);
+    if (["done", "newpassword", "again", "email", "halfway", "confirmed", "badlink", "stopped", "other", "off"].includes(said)) void land(said as Said);
   }, [land]);
 
   const ask = useCallback<Auth["ask"]>((v = "signin", w) => { setWhy(w ?? null); setNote(null); go(ready && !me.accounts ? "off" : v); }, [go, ready, me.accounts]);
@@ -89,6 +90,16 @@ export function AuthHost({ children }: { children: ReactNode }) {
   });
   const code = run(async () => { const r = await post<{ said: Said }>({ action: "confirm", type: view === "resetsent" ? "recovery" : "signup", email: f.email, code: f.code }); await land(r.said); });
   const opened = run(async () => { if (!f.password) return go("signin"); const r = await post<{ confirm?: boolean }>({ action: "signin", email: f.email, password: f.password, stay: f.stay }); if (r.confirm) throw new Error("Not confirmed yet. Open the link in the email, or ask for a new one."); await arrive(); });
+  // Coming back to this page after opening the link elsewhere carries on by itself. A few tries only, and quietly.
+  const tries = useRef(0), late = useRef<() => void>(() => {});
+  late.current = () => { if (view !== "sent" || !f.password || busy || tries.current >= 5) return; tries.current++; void post<{ confirm?: boolean }>({ action: "signin", email: f.email, password: f.password, stay: f.stay }).then((r) => (r.confirm ? undefined : arrive())).catch(() => {}); };
+  useEffect(() => {
+    if (view !== "sent") return;
+    tries.current = 0;
+    const back = () => { if (document.visibilityState === "visible") late.current(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [view]);
   const again = run(async () => { await post({ action: view === "resetsent" ? "reset" : "resend", email: f.email }); setWait(60); });
   const reset = run(async () => { await post({ action: "reset", email: f.email }); setWait(60); go("resetsent"); });
   const change = run(async () => { if (f.password !== f.again) throw new Error("The two passwords are different."); await post({ action: "password", password: f.password }); toast("Your new password is saved. Other devices have been signed out."); const m = await refresh(); if (m?.user && !m.user.done) await arrive(); else close(); });
@@ -125,10 +136,10 @@ export function AuthHost({ children }: { children: ReactNode }) {
               <Password label="Confirm password" value={f.again} onChange={set("again")} autoComplete="new-password" required problem={f.again && f.again.length >= f.password.length && f.again !== f.password ? "The two passwords are different." : null} />
               <Check checked={f.terms} onChange={(terms) => setF({ ...f, terms })}>I am 13 or older and agree to the <Link href="/terms" target="_blank" className="link">Terms of Service</Link> and <Link href="/privacy" target="_blank" className="link">Privacy Policy</Link></Check>
               <Problem>{error}</Problem>{submit("Create account", "Creating your account…")}<p className="text-center text-soft">Already have an account? {swap("signin", "Sign in")}</p></form>}
-            {(view === "sent" || view === "resetsent") && <div className="space-y-5"><p className="text-soft">{view === "sent" ? <>We sent a message to <b className="break-all text-ink">{f.email}</b>. Open the link in it to confirm the address is yours.</> : <>If <b className="break-all text-ink">{f.email}</b> has an account, a link to set a new password is on its way.</>} It can take a minute, and may land in spam.</p>
-              <form onSubmit={code} className="space-y-3"><Field label="Got a code in the email? Enter it here" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "") })} placeholder="123456" /><button disabled={busy || f.code.length < 6} className={`${main} w-full`}>{busy && <Spin />}Confirm code</button></form>
+            {(view === "sent" || view === "resetsent") && <div className="space-y-5"><p className="text-soft">{view === "sent" ? <>We sent a message to <b className="break-all text-ink">{f.email}</b>. {me.codes ? "Type the code from it here, or open the link." : "Tap the link in it, then come back to this page and it will carry on."}</> : <>If <b className="break-all text-ink">{f.email}</b> has an account, a link to set a new password is on its way.</>} It can take a minute, and may land in spam.</p>
+              {me.codes && <form onSubmit={code} className="space-y-3"><Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/\D/g, "") })} placeholder="123456" /><button disabled={busy || f.code.length < 6} className={`${main} w-full`}>{busy && <Spin />}Confirm code</button></form>}
               <Problem>{error}</Problem>
-              <div className="flex flex-wrap gap-2.5">{view === "sent" && <button type="button" disabled={busy} onClick={() => void opened()} className={quiet}>I opened the link</button>}<button type="button" disabled={busy || wait > 0} onClick={() => void again()} className={`${quiet} num disabled:opacity-60`}>{wait > 0 ? `Send again in ${wait}s` : "Send it again"}</button></div>
+              <div className="flex flex-wrap gap-2.5">{view === "sent" && <button type="button" disabled={busy} onClick={() => void opened()} className={me.codes ? quiet : main}>{busy && <Spin />}I tapped the link</button>}<button type="button" disabled={busy || wait > 0} onClick={() => void again()} className={`${quiet} num disabled:opacity-60`}>{wait > 0 ? `Send again in ${wait}s` : "Send it again"}</button></div>
               <p className="text-soft">{view === "sent" ? <>Wrong address? {swap("signup", "Change it")}. Already have an account? {swap("signin", "Sign in")}</> : <>Remembered it? {swap("signin", "Sign in")}</>}</p></div>}
             {view === "reset" && <form onSubmit={reset} className="space-y-4"><p className="text-soft">Enter your email and we will send a link to set a new one.</p>{emailField}<Problem>{error}</Problem>{submit("Send the link", "Sending…")}<p className="text-center">{swap("signin", "Back to sign in")}</p></form>}
             {view === "newpassword" && <form onSubmit={change} className="space-y-4"><input type="email" autoComplete="username" value={me.user?.email ?? ""} readOnly hidden /><Password label="New password" value={f.password} onChange={set("password")} autoComplete="new-password" meter required /><Password label="Confirm new password" value={f.again} onChange={set("again")} autoComplete="new-password" required problem={f.again && f.again.length >= f.password.length && f.again !== f.password ? "The two passwords are different." : null} /><Problem>{error}</Problem>{submit("Save password", "Saving…")}</form>}

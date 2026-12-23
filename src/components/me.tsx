@@ -9,7 +9,7 @@ export interface User {
   /** The @username, which other people may see. */ name: string; shown: string; first: string | null; email: string; pending: string | null; /** Signs in with a password, and not only with Google or Apple. */ password: boolean;
   plan: "free" | "pro"; code: string; membership: Membership | null; avatar: string; photo: string | null; banner: string; team: number | null; open: boolean; boards: boolean; show: Show; prefs: Prefs; asks: number; since: string; done: boolean; intro: boolean;
 }
-export interface Me { accounts: boolean; google: boolean; apple: boolean; user: User | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
+export interface Me { accounts: boolean; /** The emails carry a code to type, not only a link. */ codes?: boolean; google: boolean; apple: boolean; user: User | null; proOpen: boolean; pro: boolean; limits: Limits; prices: Prices; billingTest: boolean }
 const NOBODY: Me = { accounts: false, google: false, apple: false, user: null, proOpen: true, pro: true, limits: DEFAULTS.pro, prices: { month: 999, year: 7999 }, billingTest: false };
 const Ctx = createContext<{ me: Me; ready: boolean; refresh: () => Promise<Me | null> }>({ me: NOBODY, ready: false, refresh: async () => null });
 export const useMe = () => useContext(Ctx);

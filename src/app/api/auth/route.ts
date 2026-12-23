@@ -117,7 +117,15 @@ export const POST = (req: Request) => handle(async () => {
     if (r.data?.error_code === "user_already_exists") throw new HttpError(400, "There is already an account with that email. Sign in instead.");
     if (!r.ok) refuse(r, "signup");
     await stayFor(true);
-    if (!r.data?.access_token) return { confirm: true };
+    if (!r.data?.access_token) {
+      // No identities means the address already has a confirmed account. If this is its password, they are simply signing in.
+      if (Array.isArray(r.data?.identities) && !r.data.identities.length) {
+        await limit("signin", `${email}|${ip}`, 8, 600); await limit("signinall", email, 60, 3600);
+        const s = await auth("token?grant_type=password", { method: "POST", visitor: ip, json: { email, password } });
+        if (s.ok && s.data?.access_token) { await keep(s.data); return { ok: true }; }
+      }
+      return { confirm: true };
+    }
     await keep(r.data);
     return { ok: true };
   }

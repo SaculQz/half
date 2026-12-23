@@ -9,6 +9,8 @@ export async function GET(req: Request) {
   if (!accountsOn()) return go("off");
   if (!code && /confirmation link accepted/i.test(q.get("message") ?? "")) return go("halfway");
   if (q.get("error") === "access_denied" && !q.get("error_code")) return go("stopped");
+  // A code means the link itself was good. Without the other half it was opened in a different browser, so the address is confirmed but nobody is signed in here.
+  if (code && !v) return go("confirmed");
   if (!code || !v) return go("badlink");
   try {
     const was = v.why === "again" ? await currentUser() : null;
