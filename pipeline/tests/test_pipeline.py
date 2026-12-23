@@ -250,3 +250,47 @@ def test_team_strength_is_recovered_and_blowouts_are_capped():
     assert max(abs(got[t] - true[t]) for t in true) < 1.5
     one = lambda m: strengths(pd.DataFrame([(1, 2, m)], columns=["home", "away", "margin"]), {1: 0.0, 2: 0.0}, 1, 0.0)
     assert one(30) == one(70)
+
+
+RULE = {"slope": 8.3, "within80": 17.6, "since": "2026-12-23T00:00:00Z"}
+
+
+def test_projected_margin_always_agrees_with_the_pick():
+    from pipeline.audit import margin_for
+    got = [margin_for(p, RULE)["home"] for p in (0.0, .1, .3, .4999, .5, .5001, .7, .9, 1.0)]
+    assert got == sorted(got) and got[4] == 0 and got[2] < 0 < got[6] and all(np.isfinite(got))
+    assert margin_for(.7, RULE)["home"] == -margin_for(.3, RULE)["home"]
+
+
+def test_a_card_does_not_change_after_tip_off():
+    from pipeline.documents import freeze
+    was = {"injuries": [{"name": "A"}], "why": [{"name": "Home court", "side": "home"}], "margin": {"home": 3.1, "within": 18}, "basis": {"stats": "x"}, "homeRecord": "1-0"}
+    now = {"injuries": [], "homeRecord": "2-0", "homeProb": .6}
+    out = freeze(dict(now), was)
+    assert out["injuries"] == was["injuries"] and out["margin"] == was["margin"] and out["homeRecord"] == "2-0"
+    assert "margin" not in freeze(dict(now), None) and "margin" not in freeze(dict(now), {"injuries": []})   # nothing is filled in later
+
+
+def test_margins_are_only_shown_for_games_after_projections_began():
+    from pipeline.documents import tracker_doc
+    row = lambda i, tip, made: {"game_id": i, "tip": tip, "home": 1, "away": 2, "home_prob": .7, "created_at": made, "hash": "h", "model_version": "v"}
+    rows = [row(1, "2026-12-22T00:00:00Z", "2026-12-21T00:00:00Z"), row(2, "2026-12-24T00:00:00Z", "2026-12-23T10:00:00Z")]
+    games = pd.DataFrame({"game_id": [], "date": [], "home": [], "away": [], "home_score": [], "away_score": []})
+    live = {x["gameId"]: x["margin"] for x in tracker_doc(rows, {}, {"current": {}}, games, NOW, {"v": RULE})["live"]["rows"]}
+    assert live[1] is None and live[2] == 7.0
+
+
+def test_a_saved_margin_rule_is_never_rewritten(tmp_path, monkeypatch):
+    from pipeline import audit
+    X, y = toy(6000)
+    rng = np.random.default_rng(3)
+    f = pd.DataFrame({"season": 2014 + np.arange(6000) // 460, "y": y, "margin": 12 * (X.net_d * .7 + rng.normal(size=6000)), "final": True})
+    f["date"] = [dt.date(2014, 1, 1) + dt.timedelta(days=int(i // 5)) for i in range(6000)]
+    f["h_n"] = f["a_n"] = 20; f["playoffs"] = 0.0; f["h_known"] = f["a_known"] = 1.0
+    monkeypatch.setattr(audit, "FILE", tmp_path / "a.json"); monkeypatch.setattr(audit, "MARGINS", tmp_path / "m.json"); monkeypatch.setattr(audit, "RESAMPLES", 50)
+    out = audit.run(X, f, 2026, "v1", "2026-12-23T00:00:00Z")
+    first = audit.margins()["v1"]
+    assert first["slope"] > 0 and out["rivals"][-1]["worse"] > 0 and .7 < out["margin"]["covered80"] < .9
+    f["margin"] *= 3
+    audit.run(X, f, 2026, "v1", "2027-01-23T00:00:00Z"); audit.run(X, f, 2026, "v2", "2027-01-23T00:00:00Z")
+    assert audit.margins()["v1"] == first and audit.margins()["v2"]["slope"] > 2 * first["slope"]

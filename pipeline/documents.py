@@ -36,6 +36,24 @@ BASIC = [
 CARD_STATUSES = {"Out", "Doubtful", "Questionable", "Day-To-Day"}
 
 
+# What a card said about a game before tip-off. None of it may move once the game has started.
+PREGAME = ("h2h", "homeForm", "awayForm", "injuries", "why", "margin", "basis")
+
+
+def freeze(card: dict, before: dict | None) -> dict:
+    """Keep the pre-game half of a card as last published before tip-off. Nothing is worked out afterwards to fill a gap."""
+    for k in PREGAME:
+        if before and k in before:
+            card[k] = before[k]
+    return card
+
+
+def main_factors(contrib: dict, n: int = 3) -> list[dict]:
+    """The factors that move this pick most, and which side each one helps."""
+    top = sorted(contrib.items(), key=lambda x: -abs(x[1]))[:n]
+    return [{"name": k, "side": "home" if v > 0 else "away"} for k, v in top if abs(v) >= 0.02]
+
+
 def r(x, n=1):
     return None if x is None or not np.isfinite(x) else round(float(x), n)
 
@@ -295,9 +313,17 @@ class Builder:
         return {"team": t, "games": self.recent(t, 110), "upcoming": self.schedule(t, 12), "roster": roster, **self.strengths(t)}
 
 
-def tracker_doc(rows, results, backtest, games, now):
+def tracker_doc(rows, results, backtest, games, now, rules=None):
     """Live record from the ledger, kept strictly apart from the backtest."""
+    from .audit import margin_for
     picks = official(rows)
+    rules = rules or {}
+
+    def margin(x):
+        # Only games that tipped off after projections began. Older picks never had one, so none is added.
+        m = rules.get(x["model_version"])
+        return margin_for(float(x["home_prob"]), m)["home"] if m and iso(dt.datetime.fromisoformat(x["tip"].replace("Z", "+00:00"))) >= m["since"] else None
+
     live = []
     counts = defaultdict(int)
     for x in rows:
@@ -306,7 +332,7 @@ def tracker_doc(rows, results, backtest, games, now):
         res = results.get(gid)
         live.append({"gameId": int(gid), "tip": x["tip"], "home": x["home"], "away": x["away"], "homeProb": float(x["home_prob"]),
                      "recordedAt": iso(dt.datetime.fromisoformat(x["created_at"].replace("Z", "+00:00"))),
-                     "model": x["model_version"], "hash": x["hash"], "revisions": counts[gid],
+                     "model": x["model_version"], "hash": x["hash"], "revisions": counts[gid], "margin": margin(x),
                      "homeScore": res[0] if res else None, "awayScore": res[1] if res else None})
     live.sort(key=lambda x: (x["tip"], x["gameId"]), reverse=True)
     done = [x for x in live if x["homeScore"] is not None]

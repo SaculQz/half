@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Freshness } from "@/components/freshness";
 import { PageTitle } from "@/components/ui";
 import { Tracker } from "@/components/tracker";
@@ -13,6 +14,7 @@ export default async function TrackerPage() {
   return (
     <div className="space-y-6">
       <PageTitle title="Prediction history" aside={<Freshness meta={meta} />} />
+      <p className="text-soft">How sure can you be of any of this? The <Link href="/model#report" className="link">accuracy report</Link> tests the model against simple methods and lists what it cannot see.</p>
       <Tracker doc={doc} teams={teams} season={meta.season} />
     </div>
   );

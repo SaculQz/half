@@ -7,6 +7,7 @@ import { matchColors } from "@/lib/color";
 import { clockTime, confidence, dayParts, gameDay, longDay, ordinal, split, time } from "@/lib/format";
 import { isLive, statusText } from "@/lib/live";
 import { LiveBadge, Points, Share, Updated } from "./live-bits";
+import { ProjectionBox } from "./projection";
 import { ProbBar } from "./prob-bar";
 import { ProTag, useMe } from "./me";
 import { LockedTracker } from "./locked";
@@ -153,17 +154,18 @@ function GameCard({ game: g, live, fresh, perf, perfAt, pro, home, away, started
           <div className="mt-4">
             {playing && <p className="mb-1 flex items-baseline justify-between gap-3 text-[14px] font-bold"><span>Pregame win probability</span><span className="shrink-0 font-normal text-soft max-[359px]:hidden">Set before tip-off</span></p>}
             <div className="mb-2 flex items-end justify-between gap-2">
-              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
+              <span className={`score ${big ? "text-4xl min-[360px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === away ? "" : "text-soft/70"}`}>{odds!.away}</span>
               <span className="pb-1 text-center text-[15px] leading-tight font-semibold text-soft">
                 {state === "post" && hs !== null && as !== null
                   ? <><Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right" : "Wrong"} pick</Outcome><span className="block text-[13px] font-normal text-soft">{fav!.name}</span>{g.probKind === "simulated" && <span className="block text-[13px] font-normal text-dim">Backtest, not recorded live</span>}</>
                   : confidence(p) === "Toss-up" ? "Toss-up" : <>{fav!.name}<span className="block text-[13px] font-normal text-soft">{confidence(p)}</span></>}
               </span>
-              <span className={`score ${big ? "text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
+              <span className={`score ${big ? "text-4xl min-[360px]:text-5xl md:text-7xl" : "text-[2.125rem] min-[360px]:text-[2.5rem]"} ${fav === home ? "" : "text-soft/70"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
           </div>
         ) : <p className="mt-4 rounded-lg bg-night/50 px-3 py-2.5 text-center text-[14px] text-soft">This game started before a forecast was recorded</p>}
+        {p !== null && <ProjectionBox game={g} home={home} away={away} over={state === "post" && hs !== null && as !== null ? { home: hs, away: as } : null} />}
         {playing && <LiveSection perf={perf} at={perfAt} pro={pro} home={home} away={away} color={c} />}
         {state === "pre" && home.ranks.ortg && away.ranks.ortg && (
           <dl className="num mt-3 grid gap-1 rounded-xl bg-night/45 px-3 py-2 text-[14px]">{([["Offense", "ortg"], ["Defense", "drtg"]] as const).map(([k, m]) => (

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTitle, Panel, Section } from "@/components/ui";
 import { getMeta, getModel } from "@/lib/data";
+import { AuditReport } from "@/components/audit";
 import { pct, seasonLabel, stamp } from "@/lib/format";
 
 export const revalidate = 300;
@@ -10,7 +11,7 @@ const SOURCES = [
   ["Box scores, schedule, results", "SportsDataverse archive of ESPN data", "Daily, overnight", "Community-run. A late rebuild means last night's games are missing."],
   ["Injury reports, for training and backtests", "NBA official injury report, archived by SportsDataverse", "Daily archive of reports the league files through the day", "Starts December 2018, so earlier seasons train without injury data."],
   ["Injuries right now", "ESPN public feed", "Checked on every update", "Undocumented and can change without notice. The official archive is the backup."],
-  ["Live scores", "ESPN public feed", "Every minute while games are on", "Same caveat. Scores never affect a forecast."],
+  ["Live scores", "ESPN public feed", "Every 7 seconds while games are on", "Same caveat. Scores never affect a forecast."],
 ];
 
 export default async function ModelPage() {
@@ -25,7 +26,7 @@ export default async function ModelPage() {
   ];
   return (
     <div className="space-y-14">
-      <div className="space-y-6"><PageTitle title="How the model works">It learned from {m.trainGames.toLocaleString("en-US")} games between {seasonLabel(m.trainSeasons[0])} and {seasonLabel(m.trainSeasons[1])}. It does not know motivation, trades announced an hour ago, or betting odds.</PageTitle>
+      <div className="space-y-6"><PageTitle title="How the model works">It learned from {m.trainGames.toLocaleString("en-US")} games between {seasonLabel(m.trainSeasons[0])} and {seasonLabel(m.trainSeasons[1])}. It does not know motivation or trades announced an hour ago.</PageTitle>
         <ol className="grid gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-2 lg:grid-cols-4">{steps.map(([t, d], i) => <li key={t} className="bg-linear-to-br from-[#182a6b] to-panel p-5"><span className="score text-5xl text-white/35">{i + 1}</span><h3 className="mt-2 text-lg">{t}</h3><p className="mt-1 text-soft">{d}</p></li>)}</ol></div>
 
       <div className="grid gap-x-6 gap-y-14 lg:grid-cols-2">
@@ -40,13 +41,15 @@ export default async function ModelPage() {
             <Panel className="space-y-4 p-4 sm:p-6">{m.backtest.baselines.map((b, i) => (
               <div key={b.name}><div className="flex items-end justify-between gap-3"><span className={i ? "text-soft" : "font-bold"}>{b.name}</span><span className={`score text-2xl ${i ? "text-soft" : ""}`}>{pct(b.accuracy, 1)}</span></div>
                 <div className="mt-1 h-3 rounded-full bg-raised" aria-hidden><div className={`h-full rounded-full ${i ? "bg-rule" : "bg-linear-to-r from-blue to-violet"}`} style={{ width: `${(b.accuracy ?? 0) * 100}%` }} /></div></div>))}</Panel>
-            <p className="mt-3 text-[15px] text-soft">Two winners in three is close to the ceiling for NBA games. This has not been tested against betting lines, so there is no evidence that it beats them.</p>
+            <p className="mt-3 text-[15px] text-soft">Picking winners is only half of it. The report below checks whether the percentages can be trusted.</p>
           </Section>
           <Section title="What injury labels really mean" note="How often listed players ended up playing, since December 2018">
             <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-5">{m.statusRates.map((s) => <div key={s.status} className="bg-panel p-4"><div className="score text-3xl">{s.played < 0.01 ? "<1%" : pct(s.played)}</div><div className="mt-1 text-[15px] font-semibold">{s.status}</div><div className="num text-[13px] text-dim">{s.n.toLocaleString("en-US")} cases</div></div>)}</Panel>
           </Section>
         </div>
       </div>
+
+      {m.audit && <AuditReport a={m.audit} />}
 
       <Section title="How we keep it honest">
         <ul className="grid gap-3 md:grid-cols-2">{[
@@ -55,6 +58,7 @@ export default async function ModelPage() {
           "Backtests use the injury report as it stood an hour before tip-off, not who ended up playing.",
           "Settings were chosen on 2019\u201320 to 2021\u201322. The seasons reported here were not used to tune anything.",
           "Live picks can only be added. Games that start before a pick is recorded stay blank.",
+          "Everything written on a card before tip-off, from the win chance and margin to the injury list, stays as it was once the game starts.",
         ].map((x) => <li key={x} className="flex gap-3 rounded-2xl border border-line bg-panel p-4"><span aria-hidden className="font-bold text-good">✓</span><span className="text-soft">{x}</span></li>)}</ul>
       </Section>
 

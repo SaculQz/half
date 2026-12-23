@@ -2,6 +2,7 @@
 
     python -m pipeline train      retrain on all completed seasons and re-run the backtest
     python -m pipeline update     refresh data, record predictions, publish the site's data
+    python -m pipeline audit      measure how good the forecasts are, with error ranges and simple rivals
     python -m pipeline verify     check the prediction ledger has not been altered
     python -m pipeline history    once a season: refit player impact, rebuild past seasons and the question bank
 """
@@ -17,7 +18,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from . import backtest, bank, contracts, documents, gems, impact, official, simdata, sources, tradecheck
+from . import audit, backtest, bank, contracts, documents, gems, impact, official, simdata, sources, tradecheck
 from .config import FIRST_SEASON, MODEL_DIR, RAW, ROOT, TRAIN_START, season_for
 from .features import build, fit_value_weights, matrix
 from .ledger import iso, new_rows, verify
@@ -73,6 +74,7 @@ def train(data, now):
     model.save(MODEL_DIR, {"season": season, "version": f"{season}-{digest}", "trainedAt": iso(now), "trainGames": n,
                            "trainSeasons": [TRAIN_START, season - 1], "valueWeights": w.tolist(), "backtest": bt})
     log.info("trained %s: %s", f"{season}-{digest}", bt["overall"])
+    audit.run(X, f, season, f"{season}-{digest}", iso(now))
 
 
 def update(args, now):
@@ -101,6 +103,14 @@ def update(args, now):
     b = documents.Builder(eng, games, sched, w, now, season, tb, sources.load_player_season(season))
     byid = {int(g.game_id): g for g in b.g.itertuples()}
 
+    # The published accuracy report is worked out again once a week. It never changes a forecast.
+    try:
+        seen = json.loads(audit.FILE.read_text())["asOf"] if audit.FILE.exists() else "2000-01-01T00:00:00Z"
+        if not args.dry_run and now - pd.Timestamp(seen).to_pydatetime() > dt.timedelta(days=7):
+            audit.run(X, f, season, meta["version"], iso(now))
+    except Exception:
+        log.exception("the accuracy report was not refreshed; the last one stays up")
+
     # 1. Record predictions for games that have not tipped off.
     ux = X[f.game_id.isin(list(ups))]
     explain = dict(zip(f.game_id[ux.index].astype(int), model.explain(ux)))
@@ -111,6 +121,10 @@ def update(args, now):
             for gid in ups if gid not in fresh]
     store = get_store()
     old = store.read()
+    before = {c["gameId"]: c for c in (store.get_document("games") or {}).get("games", [])}
+    rule = audit.margins().get(meta["version"])
+    if rule is None:
+        print("::warning::No margin rule for this model version. Run `python -m pipeline audit`.")
     add = new_rows(old, cand, now, meta["version"])
     if not args.dry_run:
         store.append(add)
@@ -139,13 +153,22 @@ def update(args, now):
             if tipped and gid not in recorded:
                 cards.append(b.game_card(g, ctx=ups[gid]))   # missed it: say so, never back-fill
             else:
-                prob = recorded[gid] if tipped else float(p[gid])
-                cards.append(b.game_card(g, prob, "recorded" if gid in recorded else "preview", ups[gid]))
+                # A recorded pick is shown exactly as recorded, before the game as well as after.
+                prob = recorded.get(gid, float(p[gid]))
+                card = b.game_card(g, prob, "recorded" if gid in recorded else "preview", ups[gid])
+                if tipped:
+                    documents.freeze(card, before.get(gid))
+                else:
+                    card |= {"why": documents.main_factors(explain[gid]), "margin": audit.margin_for(prob, rule) if rule else None,
+                             "basis": {"stats": str(last), "checked": iso(now), "injuries": "espn" if live is not None else "official"}}
+                cards.append(card)
             if gid in fresh:
                 cards[-1].update(final=True, homeScore=fresh[gid][0], awayScore=fresh[gid][1])
         elif g.final and (last - g.date).days < 7:
             cards.append(b.game_card(g, recorded.get(gid, bt["current"].get(gid)),
                                      "recorded" if gid in recorded else "simulated", eng.recent.get(gid)))
+            if gid in recorded:
+                documents.freeze(cards[-1], before.get(gid))
     # Every listed game gets a page. A recorded game's page is frozen at tip-off; a finished game that
     # was never recorded shows the backtest, and one still in progress shows no forecast at all.
     recent = {k: v for k, v in eng.recent.items() if k in byid}
@@ -170,9 +193,10 @@ def update(args, now):
     docs |= {
         "games": {"generatedAt": iso(now), "games": sorted(cards, key=lambda c: (c["tip"], c["gameId"]))},
         "teams": b.teams_doc(),
-        "tracker": documents.tracker_doc(rows, finals, bt, b.g, now),
+        "tracker": documents.tracker_doc(rows, finals, bt, b.g, now, audit.margins()),
         "model": documents.model_doc(model, X, f, eng, w, {k: meta[k] for k in (
-            "season", "version", "trainedAt", "trainGames", "trainSeasons")}, bt),
+            "season", "version", "trainedAt", "trainGames", "trainSeasons")}, bt)
+        | {"audit": json.loads(audit.FILE.read_text()) if audit.FILE.exists() else None, "marginRule": rule},
         "meta": {"generatedAt": iso(now), "season": season, "dataThrough": str(last), "modelVersion": meta["version"],
                  "injurySource": "espn-live" if live is not None else "official-archive",
                  "injuryReportAt": max(reports).strftime("%Y-%m-%dT%H:%M") if reports else None,
@@ -232,9 +256,17 @@ def history(now):
     (ROOT / "data" / "bank.json").write_text(json.dumps(bank.build(last), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
 
 
+def run_audit(now, offline):
+    season, games, _, tb, pb, rep = load(now, not offline)
+    meta = json.loads((MODEL_DIR / "model.json").read_text())
+    _, f, _ = build(games, tb, pb, rep)
+    out = audit.run(matrix(f, np.array(meta["valueWeights"])), f, season, meta["version"], iso(now))
+    print(json.dumps({k: v for k, v in out.items() if k != "calibration"}, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["train", "update", "verify", "history"])
+    ap.add_argument("command", choices=["train", "update", "verify", "history", "audit"])
     ap.add_argument("--offline", action="store_true", help="use files already in cache/, make no network calls")
     ap.add_argument("--dry-run", action="store_true", help="compute everything but write nothing")
     args = ap.parse_args()
@@ -242,6 +274,8 @@ def main():
     now = dt.datetime.now(UTC).replace(microsecond=0)
     if args.command == "train":
         train(load(now, not args.offline), now)
+    elif args.command == "audit":
+        run_audit(now, args.offline)
     elif args.command == "history":
         history(now)
     elif args.command == "update":

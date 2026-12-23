@@ -39,6 +39,10 @@ class Supabase:
         if rows:
             self._do("POST", "predictions", json=rows, headers={"Prefer": "return=minimal"})
 
+    def get_document(self, key: str) -> dict | None:
+        got = self._do("GET", f"documents?key=eq.{key}&select=payload").json()
+        return got[0]["payload"] if got else None
+
     def put_documents(self, docs: dict[str, dict]) -> None:
         items = [{"key": k, "payload": v} for k, v in docs.items()]
         for i in range(0, len(items), 20):
@@ -50,6 +54,10 @@ class Files(FileLedger):
     def __init__(self, folder: Path = SNAPSHOT, ledger: Path = LEDGER):
         super().__init__(ledger)
         self.folder = folder
+
+    def get_document(self, key: str) -> dict | None:
+        p = self.folder / (key.replace(":", "/") + ".json")
+        return json.loads(p.read_text()) if p.exists() else None
 
     def put_documents(self, docs: dict[str, dict]) -> None:
         for k, v in docs.items():

@@ -28,11 +28,12 @@ function Live({ doc, teams }: { doc: TrackerDoc; teams: Teams }) {
   const today = etDate(new Date(doc.asOf));
   const done = useMemo<Row[]>(() => live.rows.filter((r) => r.homeScore !== null)
     .map((r) => ({ gameId: r.gameId, home: r.home, away: r.away, homeProb: r.homeProb, date: etDate(new Date(r.tip)), homeScore: r.homeScore!, awayScore: r.awayScore! })), [live.rows]);
+  const graded = live.rows.filter((r) => r.homeScore !== null && typeof r.margin === "number"), miss = graded.length ? graded.reduce((n, r) => n + Math.abs(r.homeScore! - r.awayScore! - r.margin!), 0) / graded.length : null;
   const open = live.rows.filter((r) => r.homeScore === null).reverse();
   return (
     <>
       <p className="max-w-2xl text-lg text-soft">Written down before tip-off and never changed afterwards. If a pick moves, a new version is added and the last one before the game is graded.</p>
-      {done.length ? <><Windows rows={done} today={today} /><Trend rows={done} /><Calibration bins={live.bins} n={done.length} /></>
+      {done.length ? <><div className="space-y-3"><Windows rows={done} today={today} />{done.length < 100 && <p className="rounded-2xl border border-line bg-panel p-4 text-soft">Only {done.length} recorded {done.length === 1 ? "pick has" : "picks have"} finished so far. That is far too few to judge anything, good or bad. Expect the rate to settle near the backtest.</p>}{miss !== null && <p className="num text-[15px] text-soft">Projected margins have missed by {miss.toFixed(1)} points on average over {graded.length} {graded.length === 1 ? "game" : "games"}.</p>}</div><Trend rows={done} /><Calibration bins={live.bins} n={done.length} /></>
         : <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl bg-linear-to-r from-[#17347f] to-[#43298f] p-6"><span className="score text-7xl">{open.length}</span><p className="max-w-md text-lg">picks are waiting on results. Accuracy appears here as soon as the first game ends. The backtest shows how the same model did on past seasons.</p></div>}
       <Section title="Waiting on results">
         {open.length ? <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{open.map((r) => {

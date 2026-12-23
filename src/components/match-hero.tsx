@@ -6,6 +6,7 @@ import { matchColors } from "@/lib/color";
 import { confidence, gameDay, longDay, ordinal, split, time } from "@/lib/format";
 import { isLive, statusText } from "@/lib/live";
 import { LiveBadge, Points, Updated } from "./live-bits";
+import { ProjectionBox } from "./projection";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
 import { Back, Form, Outcome } from "./ui";
@@ -59,10 +60,11 @@ export function MatchHero({ game: g, home, away, now: built }: { game: Game; hom
             <div className="mb-3 flex items-end justify-between gap-3">
               <span className={`score text-4xl min-[400px]:text-5xl sm:text-8xl ${fav === away ? "" : "text-white/55"}`}>{odds!.away}</span>
               <span className="pb-1 text-center leading-tight sm:pb-3"><span className="block text-lg font-bold sm:text-2xl">{confidence(p) === "Toss-up" ? "Toss-up" : `${fav!.name} to win`}</span>
-                <span className="text-[15px] text-white/75">{state === "post" && hs !== null && as !== null ? <Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "The pick was right" : "The pick was wrong"}</Outcome> : confidence(p) === "Toss-up" ? `Leaning ${fav!.name}` : confidence(p)}</span></span>
+                <span className="text-[15px] text-white/75">{state === "post" && hs !== null && as !== null ? <Outcome correct={p > 0.5 === hs > as}>{p > 0.5 === hs > as ? "Right pick" : "Wrong pick"}</Outcome> : confidence(p) === "Toss-up" ? `Leaning ${fav!.name}` : confidence(p)}</span></span>
               <span className={`score text-4xl min-[400px]:text-5xl sm:text-8xl ${fav === home ? "" : "text-white/55"}`}>{odds!.home}</span>
             </div>
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={20} />
+            <ProjectionBox full game={g} home={home} away={away} over={state === "post" && hs !== null && as !== null ? { home: hs, away: as } : null} />
             {g.probKind === "simulated" && <p className="mt-3 text-center text-[14px] text-white/75">This is a backtest worked out afterwards from pre-game information. It was not recorded live.</p>}
           </div>
         ) : <p className="mt-7 rounded-2xl bg-night/70 p-4 text-center text-white/85">This game started before a forecast was recorded, so there is no pick. Everything below is the pre-game picture.</p>}

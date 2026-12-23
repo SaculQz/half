@@ -8,6 +8,9 @@ export interface Game {
   // Added with the redesign; documents published before it do not have these.
   h2h?: { home: number; away: number }; homeForm?: boolean[]; awayForm?: boolean[];
   injuries?: { team: number; name: string; status: string }[];
+  /** Set before tip-off and frozen there. Games recorded before projections began have none, and none is added later. */
+  margin?: { home: number; within: number } | null; why?: { name: string; side: "home" | "away" }[];
+  basis?: { /** Last day of results in the numbers. */ stats: string; checked: string; injuries: "espn" | "official" };
 }
 export interface GamesDoc { generatedAt: string; games: Game[] }
 
@@ -58,7 +61,7 @@ export interface Score {
 export interface Bin { lo: number; hi: number; n: number; predicted: number | null; actual: number | null; se: number | null }
 export interface LiveRow {
   gameId: number; tip: string; home: number; away: number; homeProb: number; recordedAt: string; model: string;
-  hash: string; revisions: number; homeScore: number | null; awayScore: number | null;
+  hash: string; revisions: number; margin?: number | null; homeScore: number | null; awayScore: number | null;
 }
 export interface SimRow {
   gameId: number; date: string; home: number; away: number; homeProb: number; homeScore: number; awayScore: number;
@@ -79,7 +82,17 @@ export interface ModelDoc {
   season: number; version: string; trainedAt: string; trainGames: number; trainSeasons: [number, number];
   importance: { name: string; share: number }[];
   statusRates: { status: string; played: number; n: number }[];
-  backtest: Backtest;
+  backtest: Backtest; audit?: Audit | null;
+}
+export interface Rival { name: string; accuracy: number; logLoss: number; /** How much worse than our model, in log loss. Negative means better. */ worse: number; range: [number, number] }
+/** Written by `python -m pipeline audit`. Everything in it is out of sample. */
+export interface Audit {
+  asOf: string; version: string; n: number; through: string; seasons: [number, number]; accuracy: number; accuracyRange: [number, number]; logLoss: number; logLossRange: [number, number];
+  rivals: Rival[]; parts: Rival[];
+  calibration: { slope: number; range: [number, number]; top: { from: number; n: number; said: number; won: number }; highest: number; bins: Bin[] };
+  margin: { mae: number; median: number; within5: number; within10: number; covered80: number; variance: number; rivals: { name: string; mae: number }[] };
+  groups: { name: string; n: number; accuracy: number; logLoss: number; expected: number }[];
+  home: { season: number; n: number; won: number | null; said: number | null; se: number | null };
 }
 export interface MetaDoc {
   generatedAt: string; season: number; dataThrough: string; modelVersion: string;

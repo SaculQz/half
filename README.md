@@ -6,8 +6,8 @@ NBA win probabilities from a real statistical model, plus standings, player scou
 |---|---|---|
 | Matchups | `/` | The day's games: win probabilities, form, injuries and head-to-head, with every forecast kept on record |
 | Standings | `/standings` | Both conferences, with links to every team page |
-| Games | `/play` | Six daily challenges, practice, leaderboards, badges |
 | Gems | `/gems` | Finds players whose numbers have outrun their reputation |
+| Games | `/play` | Six daily challenges, practice, leaderboards, badges |
 | Free & Pro | `/pricing` | What each plan includes |
 | More | `/more` | Everything else, in four groups |
 
@@ -183,7 +183,19 @@ A logistic regression and an XGBoost model each make a forecast. The two are ave
 
 - Player value comes from box scores, so it favors big men and undersells perimeter defenders.
 - Trades and rookies take a few games to register.
-- It was never tested against betting odds. There is no evidence it beats them.
+- It does not use betting odds and makes no wagering suggestions.
+- The two halves are not equally useful: over the test seasons logistic regression alone scored slightly better than the blend (0.0012 in log loss). That was seen only on the test seasons, so the model was not switched because of it.
+- This season home teams have won less often than forecast. Letting the home edge adjust day by day helped on 2019-20 to 2021-22 but not on the seasons after, so it was not added.
+- Live forecasts use ESPN's injury list, while the backtest uses the league's official report. ESPN keeps no history, so that difference cannot be measured.
+- No play-by-play lineups, player tracking, minutes limits or coaching news.
+
+### Projected margin
+
+`margin_for` in `pipeline/audit.py` turns the recorded win probability into points, so the two always agree and both stop at tip-off. The rule for each model version is written once to `data/model/margins.json`. It misses by 10.8 points on average, against 12.3 for always saying the usual home margin. A separate margin model with every input was 0.04 points better, too little to be worth two answers that can disagree.
+
+### Check it yourself
+
+`python -m pipeline audit` retrains every past season from scratch and writes `data/model/audit.json`: error ranges, simple rivals, calibration and weak spots. The update job repeats it weekly.
 
 ## The forecast ledger
 
