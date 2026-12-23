@@ -2,10 +2,10 @@ export const CATEGORIES = [
   { key: "underrated", label: "Underrated", blurb: "Big impact, small headlines" },
   { key: "breakout", label: "Breakouts", blurb: "25 or younger, with a bigger role and better numbers than last season" },
   { key: "rookie", label: "Improving rookies", blurb: "Better in the second half of their games than the first" },
+  { key: "defender", label: "Defensive specialists", blurb: "Top 15% defensive impact, and either young or improving" },
+  { key: "hot", label: "Trending up", blurb: "Last 10 games clearly better than the ones before" },
   { key: "bench", label: "Bench", blurb: "Strong impact while starting less than 40% of the time" },
-  { key: "defender", label: "Rising defenders", blurb: "Top 15% defensive impact, and either young or improving" },
-  { key: "hot", label: "Heating up", blurb: "Last 10 games clearly better than the ones before" },
-  { key: "efficient", label: "More efficient", blurb: "Shooting clearly better over the last 15 games" },
+  { key: "efficient", label: "Sharper shooting", blurb: "Shooting clearly better over the last 15 games" },
 ] as const;
 export type Category = (typeof CATEGORIES)[number]["key"];
 export type Part = "impact" | "overlooked" | "form" | "growth" | "efficiency";

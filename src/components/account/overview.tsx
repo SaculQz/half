@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@/lib/dashboard";
 import type { Team } from "@/lib/types";
 import { deepColor, teamColor } from "@/lib/color";
-import { day, pct, signed, time } from "@/lib/format";
+import { day, ordinal, pct, signed, time } from "@/lib/format";
 import { useFavorites } from "../favorites";
 import { Jersey } from "../gems/art";
 import { ProTag, useMe } from "../me";
@@ -14,6 +14,7 @@ import { plain } from "../trade/picker";
 import { Section, statusColor } from "../ui";
 import { AccountForm } from "./sign-in";
 
+const MORE = [["/trade", "Trade Lab", "Build a trade and grade each side"], ["/teams", "Team stats", "Every number for all 30 teams"], ["/tracker", "Pick history", "Every forecast, right or wrong"], ["/model", "How forecasts work", "What the model looks at, and how it tests"]] as const;
 const SAY: Record<string, string> = { google: "Google sign-in is not available right now. Use your email instead.", link: "That sign-in link did not work. It may have expired, or been opened in a different browser. Try again." };
 export function Overview({ teams, players }: { teams: Team[]; players: { id: number; name: string; team: number }[] }) {
   const { me, ready } = useMe(), { fav, toggle, error } = useFavorites();
@@ -45,9 +46,9 @@ export function Overview({ teams, players }: { teams: Team[]; players: { id: num
             <TeamLogo team={t} size={220} ghost className="absolute -right-12 -bottom-14 max-w-none opacity-[.13]" />
             <div className="relative"><div className="flex items-center gap-4"><TeamLogo team={t} size={64} /><div className="num"><h3 className="text-2xl font-extrabold"><Link href={`/teams/${t.slug}`} className="hover:underline">{t.name}</Link></h3><p className="text-white/85">{t.record.w}-{t.record.l}, streak {t.record.streak}</p></div></div>
               {n ? <div className="num mt-4 flex items-center justify-between gap-3 rounded-2xl bg-night/60 p-4"><div><p className="text-[14px] text-white/75">{day(n.tip)}, {time(n.tip)}</p><p className="mt-0.5 flex items-center gap-2 font-bold">{n.home ? "Home to" : "At"} <TeamLogo team={by[n.opp]} size={24} /> {by[n.opp].name}</p>{n.gameId > 0 && <Link href={`/games/${n.gameId}`} className="link text-[15px]">Full matchup</Link>}</div>{n.prob !== null && <p className="text-right"><span className="score text-4xl">{pct(n.prob)}</span><span className="block text-[14px] text-white/75">to win</span></p>}</div> : <p className="mt-4 text-white/80">No game scheduled soon.</p>}
-              {m && <><dl className="num mt-4 grid grid-cols-4 gap-2 text-center">{([["Wins", m.wins === null ? "–" : m.wins.toFixed(0)], ["Playoffs", pct(m.playoffs)], ["Title", pct(m.title)], ["Last 10", signed(m.last10)]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[13px] text-white/75">{k}</dt><dd className="score text-2xl">{v}</dd></div>)}</dl>
+              {m && <><dl className="num mt-4 grid grid-cols-4 gap-2 text-center">{([["Net rating", signed(m.net)], ["Last 10", signed(m.last10)], ["Offense", m.offense ? ordinal(m.offense) : "–"], ["Defense", m.defense ? ordinal(m.defense) : "–"]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[13px] text-white/75">{k}</dt><dd className="score text-2xl">{v}</dd></div>)}</dl>
                 {m.out.length > 0 && <p className="mt-3 text-[15px]">{m.out.map((p, i) => <span key={p.name}>{i > 0 && ", "}{p.name} <span className={statusColor(p.status)}>{p.status.toLowerCase()}</span></span>)}</p>}</>}</div></article>); })}</div>
-        {data && !data.pro && !empty && <p className="mt-4 text-soft">Win chances, playoff odds and injuries for your teams are part of <Link href="/pricing" className="link">Pro</Link>.</p>}
+        {data && !data.pro && !empty && <p className="mt-4 text-soft">Win chances, team ranks and injuries for your teams are part of <Link href="/pricing" className="link">Pro</Link>.</p>}
       </Section>
 
       <Section title="Your players" action={<div className="relative w-full sm:w-72"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Follow a player" aria-label="Follow a player" className="w-full rounded-full border border-line bg-panel px-5 py-2.5 text-[16px]" />{found.length > 0 && <ul className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-rule bg-raised">{found.map((p) => <li key={p.id}><button type="button" onClick={() => { void toggle("player", p.id); setQ(""); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left font-bold hover:bg-line"><TeamLogo team={by[p.team]} size={26} />{p.name}</button></li>)}</ul>}</div>}>
@@ -57,6 +58,7 @@ export function Overview({ teams, players }: { teams: Team[]; players: { id: num
               {m && <div className="num p-4"><div className="flex h-24 items-end gap-2">{m.last.map((g) => <div key={g.d} className="flex flex-1 flex-col items-center justify-end" title={`${day(g.d)}: ${g.pts} points, ${g.reb} rebounds, ${g.ast} assists`}><span className="text-[14px] font-bold">{g.pts}</span><span className="w-full rounded-t-md" style={{ height: `${Math.max(3, (g.pts / top) * 58)}px`, background: g.w ? teamColor(t) : "var(--color-rule)" }} /><span className="mt-1 text-[12px] text-dim">{g.o ? by[g.o]?.abbr : ""}</span></div>)}</div><p className="mt-2 text-[15px] text-soft">Points in his last five. {Math.abs(m.recent - m.earlier) < 0.5 ? "Scoring at his usual level lately." : `Averaging ${m.recent.toFixed(1)} over his last ten, ${m.recent > m.earlier ? "up" : "down"} from ${m.earlier.toFixed(1)}.`}</p></div>}</article>); })}</div>}
         {data && !data.pro && fav.players.length > 0 && <p className="mt-4 text-soft">Recent games and form for your players are part of <Link href="/pricing" className="link">Pro</Link>.</p>}
       </Section>
+      <Section title="More to explore"><ul className="grid gap-3 sm:grid-cols-2">{MORE.map(([href, name, line]) => <li key={href}><Link href={href} className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-panel p-4 hover:bg-raised"><span><span className="block text-lg font-extrabold">{name}</span><span className="text-[15px] text-soft">{line}</span></span><span aria-hidden className="text-2xl text-dim">›</span></Link></li>)}</ul></Section>
       {data?.pro && <p className="text-[14px] text-dim">Your dashboard is a <ProTag /> feature.{me.proOpen && " It is open to everyone for now."}</p>}
     </div>
   );

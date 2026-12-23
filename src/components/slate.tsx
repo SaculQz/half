@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Game, LiveGame, Team } from "@/lib/types";
 import { matchColors } from "@/lib/color";
-import { confidence, dayParts, etDate, longDay, split, time } from "@/lib/format";
+import { confidence, dayParts, etDate, longDay, ordinal, split, time } from "@/lib/format";
 import { ProbBar } from "./prob-bar";
 import { TeamLogo } from "./team-logo";
 import { Empty, Form, LiveDot, Outcome, statusColor } from "./ui";
@@ -155,6 +155,9 @@ function GameCard({ game: g, live, home, away, started, big }: { game: Game; liv
             <ProbBar homeProb={p} homeColor={c.home} awayColor={c.away} height={big ? 18 : 12} />
           </div>
         ) : <p className="mt-4 rounded-lg bg-night/50 px-3 py-2.5 text-center text-[14px] text-soft">This game started before a forecast was recorded</p>}
+        {state === "pre" && home.ranks.ortg && away.ranks.ortg && (
+          <dl className="num mt-3 grid gap-1 rounded-xl bg-night/45 px-3 py-2 text-[14px]">{([["Offense", "ortg"], ["Defense", "drtg"]] as const).map(([k, m]) => (
+            <div key={k} className="grid grid-cols-[1fr_auto_1fr] items-center"><dd className={away.ranks[m] < home.ranks[m] ? "font-bold" : "text-soft"}>{ordinal(away.ranks[m])}</dd><dt className="text-dim">{k} rank</dt><dd className={`text-right ${home.ranks[m] < away.ranks[m] ? "font-bold" : "text-soft"}`}>{ordinal(home.ranks[m])}</dd></div>))}</dl>)}
         {g.injuries && <div className="mt-3 grid grid-cols-2 gap-4">{injuries(away, false)}{injuries(home, true)}</div>}
       </div>
     </Link>

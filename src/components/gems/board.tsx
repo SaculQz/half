@@ -11,7 +11,7 @@ import { GemScore, Jersey, Spark } from "./art";
 import { Compare } from "./compare";
 
 const START: GemFilter = { category: "all", team: 0, pos: "", age: "", minutes: "", sort: "score" };
-const PAGE = 12;
+const PAGE = 6;
 /** Which finding makes the best headline when a player has several. */
 const TELLING = ["hot", "defender", "efficient", "breakout", "rookie", "underrated", "bench"] as const;
 
@@ -37,7 +37,7 @@ function Lead({ p, team, category }: { p: GemCard; team: Team; category: GemFilt
           <p className="flex items-center gap-2 text-[15px] text-soft max-sm:pr-20"><TeamLogo team={team} size={26} />{team.fullName}</p>
           <h2 className="mt-1 !text-3xl max-sm:pr-24 sm:!text-5xl">{p.name}</h2>
           <p className="mt-3 max-w-xl text-lg text-soft">{line(p, category)}.</p>
-          <dl className="num mt-5 flex flex-wrap gap-x-8 gap-y-3">{([["Points", p.ppg], ["Rebounds", p.rpg], ["Assists", p.apg], ["Impact", signed(p.impact)]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[14px] text-dim">{k}</dt><dd className="score text-3xl">{typeof v === "number" ? v.toFixed(1) : v}</dd></div>)}</dl>
+          <dl className="num mt-5 grid grid-cols-4 gap-x-3 sm:flex sm:gap-x-8">{([["Points", p.ppg], ["Rebounds", p.rpg], ["Assists", p.apg], ["Impact", signed(p.impact)]] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="text-[14px] text-dim">{k}</dt><dd className="score text-3xl">{typeof v === "number" ? v.toFixed(1) : v}</dd></div>)}</dl>
         </div>
         <div className="shrink-0 max-sm:absolute max-sm:-top-1 max-sm:right-0"><span className="max-sm:hidden"><GemScore score={p.score} size={168} id={`lead${p.id}`} /></span><span className="sm:hidden"><GemScore score={p.score} size={92} id={`leadm${p.id}`} /></span></div>
       </div>
@@ -78,6 +78,7 @@ export function GemsBoard({ players, teams }: { players: GemCard[]; teams: Team[
   const set = (x: Partial<GemFilter>) => { setF((o) => ({ ...o, ...x })); setShown(PAGE); };
   const count = (c: GemFilter["category"]) => filterGems(players, { ...f, category: c }).length;
   const cat = CATEGORIES.find((c) => c.key === f.category);
+  const [filters, setFilters] = useState(false), on = Number(f.team > 0) + Number(f.pos !== "") + Number(f.age !== "") + Number(f.minutes !== "") + Number(f.sort !== "score");
   const changed = f.team || f.pos || f.age || f.minutes;
   return (
     <div className="space-y-6">
@@ -86,7 +87,8 @@ export function GemsBoard({ players, teams }: { players: GemCard[]; teams: Team[
           <button key={c.key} type="button" aria-pressed={f.category === c.key} onClick={() => set({ category: c.key })}
             className={`shrink-0 rounded-full px-4 py-2 text-[15px] font-semibold transition-colors ${f.category === c.key ? "bg-gradient-to-r from-blue to-violet text-[#050817]" : "bg-panel text-soft ring-1 ring-line hover:text-ink"}`}>{c.label} <span className="num opacity-75">{count(c.key)}</span></button>))}
       </div>
-      <div className="flex flex-wrap items-end gap-3">
+      <button type="button" aria-expanded={filters} onClick={() => setFilters(!filters)} className="flex w-full items-center justify-between rounded-2xl border border-line bg-panel px-4 py-3 font-bold sm:hidden"><span>Filter and sort{on > 0 && <span className="num ml-2 rounded-full bg-blue px-2 py-0.5 text-[13px] text-[#050817]">{on}</span>}</span><span aria-hidden className={`text-xl text-dim transition-transform ${filters ? "-rotate-90" : "rotate-90"}`}>›</span></button>
+      <div className={`flex-wrap items-end gap-3 sm:flex ${filters ? "flex" : "hidden"}`}>
         <Pick label="Team" value={String(f.team)} onChange={(v) => set({ team: Number(v) })} options={[["0", "All teams"], ...[...teams].sort((a, b) => a.fullName.localeCompare(b.fullName)).map((t) => [String(t.id), t.fullName] as [string, string])]} />
         <Pick label="Position" value={f.pos} onChange={(pos) => set({ pos })} options={[["", "Any"], ["G", "Guards"], ["F", "Forwards"], ["C", "Centers"]]} />
         <Pick label="Age" value={f.age} onChange={(age) => set({ age })} options={[["", "Any"], ["22", "22 and under"], ["25", "25 and under"], ["26", "26 to 29"], ["30", "30 and over"]]} />

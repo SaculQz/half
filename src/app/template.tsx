@@ -1,0 +1,2 @@
+/** Each page fades in quickly when the tab changes. */
+export default function Template({ children }: { children: React.ReactNode }) { return <div className="page-in">{children}</div>; }

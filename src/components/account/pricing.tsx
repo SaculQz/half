@@ -7,8 +7,8 @@ import { ProTag, useMe } from "../me";
 import { call } from "../play/store";
 import { Section, Segmented } from "../ui";
 
-const PRO = ["Trades between three and four teams, with the full report", "Playoff odds and projected minutes after any trade", "Every percentile, three-player comparisons and PDF scouting reports", "10,000-season simulations, what-ifs and teams back to 1996–97", "Unlimited practice, past dailies, Survival mode and custom quizzes", "A dashboard for your teams and players"];
-const FREE = ["Every matchup, win chance and stat page", "Two-team trades with grades and cap checks", "The full Hidden Gems list and written reports", "All six daily games, leaderboards and friends", "Every simulator, with 1,000 seasons at a time"];
+const PRO = ["Unlimited practice games", "Every past daily challenge", "Survival mode and custom quizzes", "Advanced matchup analysis before every game", "Full player percentiles and three-way comparisons", "Hidden Gems scouting reports to download", "Unlimited saved comparisons"];
+const FREE = ["Every matchup and win chance", "Standings and team pages", "Six daily games, streaks and badges", "The Hidden Gems list and written reports"];
 const cell = (x: Cell) => (x === true ? <span className="text-xl font-extrabold text-good" role="img" aria-label="Included">✓</span> : x === false ? <span className="text-dim" role="img" aria-label="Not included">–</span> : x);
 
 export function Pricing() {
@@ -21,19 +21,18 @@ export function Pricing() {
   };
   const faq: [string, string][] = [
     ["Can I buy Pro today?", me.proOpen ? "No. Pro is not on sale yet, and while the site is being built everything in it is open to everyone for free. The prices here are the plan, and may change before launch." : sale ? "This is a test copy of the site. Checkout works, but no card is asked for and nothing is charged." : "Not yet. The prices here are the plan, and may change before launch."],
-    ["What happens to my things if I go back to Free?", "Your saved trades, comparisons, favorites and scores all stay. You just cannot add more than the Free plan allows until you have room."],
+    ["What happens to my things if I go back to Free?", "Your saved comparisons, trades, favorites and scores all stay. You just cannot add more than the Free plan allows until you have room."],
     ["How does canceling work?", "One button on your membership page. You keep Pro until the end of the time you paid for, and nothing renews after that."],
     ["Does Pro make the predictions better?", "No. Win chances and the record of past picks are the same for everyone. Pro adds depth and tools, not a better forecast."],
-    ["Are the trade write-ups made by AI?", "They are written by fixed rules from the numbers on the page, not by a language model. The same trade always gets the same words, and every sentence can be traced to a figure."],
     ["Is this betting advice?", "No. Everything here is an estimate made for fun and curiosity, and it is wrong a lot, as the pick history shows."],
   ];
   return (
-    <div className="space-y-14">
-      <div className="text-center"><h1 className="!text-4xl sm:!text-6xl">See more of the game</h1><p className="mx-auto mt-3 max-w-xl text-lg text-soft">The forecasts, the daily games and the Trade Lab are free. Pro goes deeper.</p>
+    <div className="space-y-12">
+      <div className="text-center"><h1 className="!text-4xl sm:!text-6xl">See more of the game</h1><p className="mx-auto mt-3 max-w-xl text-lg text-soft">Matchups, standings and daily games are free. Pro goes deeper.</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3"><Segmented label="Pay" value={by} onChange={setBy} options={[{ value: "year", label: "Yearly" }, { value: "month", label: "Monthly" }]} />{s.cents > 0 && <span className="num font-bold text-good">Yearly saves {dollars(s.cents)}, or {s.percent}%</span>}</div></div>
-      {ready && me.proOpen && <p className="mx-auto max-w-3xl rounded-2xl border border-violet/60 bg-[linear-gradient(120deg,#2a1c66,#11142c_70%)] p-5 text-center text-lg"><b>Pro is open to everyone for now.</b> It is not on sale yet, so there is nothing to pay.{!me.accounts && " Accounts are not open yet either, so leaderboards, friends and syncing between devices will come when they are."}</p>}
+      {ready && me.proOpen && <p className="mx-auto max-w-3xl rounded-2xl border border-violet/60 bg-[linear-gradient(120deg,#2a1c66,#11142c_70%)] px-5 py-4 text-center"><b>Pro is open to everyone for now.</b> It is not on sale yet.{!me.accounts && " Leaderboards and syncing arrive with accounts, which are not open yet."}</p>}
       <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-[4fr_5fr] md:items-center">
-        <section aria-label="Free" className="rounded-3xl border border-line bg-panel p-6 sm:p-8"><h2>Free</h2><p className="score mt-3 text-5xl">$0</p><p className="mt-2 text-soft">For as long as you like</p><ul className="mt-6 space-y-3">{FREE.map((x) => <li key={x} className="flex gap-3"><span aria-hidden className="font-extrabold text-good">✓</span>{x}</li>)}</ul></section>
+        <section aria-label="Free" className="max-md:order-2 rounded-3xl border border-line bg-panel p-6 sm:p-8"><h2>Free</h2><p className="score mt-3 text-5xl">$0</p><p className="mt-2 text-soft">For as long as you like</p><ul className="mt-6 space-y-3">{FREE.map((x) => <li key={x} className="flex gap-3"><span aria-hidden className="font-extrabold text-good">✓</span>{x}</li>)}</ul></section>
         <section aria-label="Pro" className="relative overflow-hidden rounded-3xl border border-white/25 p-6 shadow-[0_30px_80px_-30px_#9a6bff] sm:p-9" style={{ background: "linear-gradient(145deg,#1c49b8,#5a2fb8 48%,#a3246f)" }}>
           <svg viewBox="0 0 200 200" className="absolute -top-16 -right-16 w-64 opacity-20" aria-hidden><g fill="none" stroke="#fff" strokeWidth="3"><circle cx="100" cy="100" r="90" /><path d="M10 100h180M100 10v180M36 36c36 36 36 92 0 128M164 36c-36 36-36 92 0 128" /></g></svg>
           <div className="relative"><h2 className="!text-3xl">Pro</h2>

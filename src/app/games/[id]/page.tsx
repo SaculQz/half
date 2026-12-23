@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AdvancedMatchup } from "@/components/advanced";
 import { HistoryChart, MarginChart, MatchRadar } from "@/components/charts";
+import { ProTag } from "@/components/me";
 import { MatchHero } from "@/components/match-hero";
 import { SectionTabs } from "@/components/section-tabs";
 import { StatBars } from "@/components/stat-bars";
@@ -44,7 +46,7 @@ export default async function MatchupPage({ params }: Props) {
   const hasPick = g.homeProb !== null && doc.factors.length > 0;
   const fav = (g.homeProb ?? 0) >= 0.5 ? home : away;
   const recorded = doc.history.at(-1);
-  const tabs = [hasPick && { id: "why", label: "Why this pick" }, { id: "stats", label: "Team stats" }, { id: "form", label: "Recent form" }, { id: "players", label: "Players and injuries" }, { id: "h2h", label: "Head-to-head" }].filter((x) => !!x);
+  const tabs = [hasPick && { id: "why", label: "Why this pick" }, { id: "stats", label: "Team stats" }, { id: "form", label: "Recent form" }, { id: "players", label: "Players and injuries" }, { id: "h2h", label: "Head-to-head" }, !g.final && { id: "advanced", label: "Advanced" }].filter((x) => !!x);
 
   return (
     <div className="space-y-6">
@@ -86,6 +88,7 @@ export default async function MatchupPage({ params }: Props) {
           </div>
         </Section>
         <Section id="h2h" title="Head-to-head"><HeadToHead meetings={doc.meetings.slice(0, 5)} home={home} away={away} colors={c} /></Section>
+        {!g.final && <Section id="advanced" title="Advanced analysis" note={<>Where each side can win it. <ProTag /></>}><AdvancedMatchup id={g.gameId} home={home} away={away} /></Section>}
         {doc.history.length > 1 && (
           <Section title="How the pick has moved" note={`${home.name} win probability. Every version is kept, and the last one before tip-off is graded.`}><Panel className="p-4 sm:p-6"><HistoryChart points={doc.history} name={home.name} color={c.home} /></Panel></Section>
         )}

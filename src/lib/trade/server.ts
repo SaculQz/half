@@ -1,5 +1,6 @@
 import "server-only";
 import { getSim, getTeams, getTrade } from "../data";
+import { SIMULATOR } from "../features";
 import { HttpError } from "../play/server";
 import type { SeasonResult } from "../sim/season";
 import { standard, whatIf } from "../sim/standard";
@@ -27,7 +28,7 @@ export async function analyzeTrade(input: { teams?: unknown; moves?: unknown }, 
   const left = (t: number) => sim?.games.filter((g) => g[0] === t || g[1] === t).length ?? 82 - byTeam.get(t)!.record.w - byTeam.get(t)!.record.l;
   const reports = trade.teams.map((t) => report(t, trade, doc, byTeam.get(t)!.name, left(t)));
   if (!pro) return { rules: checkRules(trade, doc), reports: reports.map((r) => ({ ...r, factors: r.factors.slice(0, 2), detail: null })), pro };
-  if (sim) {
+  if (SIMULATOR && sim) {
     const run = { before: standard(sim), after: whatIf(sim, reports.map((r) => ({ team: r.team, points: r.points, games: Infinity }))) };
     const odds = (r: SeasonResult, t: number): Odds => { const x = r.teams.find((y) => y.id === t)!; return { wins: x.wins, playoffs: x.playoffs, title: x.title }; };
     for (const r of reports) r.detail!.odds = { before: odds(run.before, r.team), after: odds(run.after, r.team) };

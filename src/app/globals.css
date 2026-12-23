@@ -21,7 +21,8 @@
 }
 
 @layer base {
-  html { background: var(--color-night); color-scheme: dark; scroll-padding-top: 7.5rem; }
+  html { background: var(--color-night); color-scheme: dark; scroll-padding-top: 7.5rem; scroll-padding-bottom: var(--dock); --dock: calc(5rem + env(safe-area-inset-bottom)); }
+  @media (width >= 48rem) { html { --dock: 7rem; } }
   body {
     font-family: var(--font-sans); color: var(--color-ink); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased;
     background: radial-gradient(60rem 30rem at 85% -8rem, #2b1d6b 0%, transparent 70%), radial-gradient(50rem 28rem at 5% -10rem, #12337f 0%, transparent 70%), var(--color-night);
@@ -50,6 +51,11 @@
     linear-gradient(102deg, transparent 53%, color-mix(in oklab, var(--hd) 55%, transparent) 74%, var(--hd) 100%),
     var(--color-panel);
 }
+/* The bottom bar clears the home indicator on phones; pages leave --dock of room under their last line. */
+.dock { padding-bottom: env(safe-area-inset-bottom); }
+@media (width >= 48rem) { .dock { padding-bottom: 0; } }
+@keyframes page-in { from { opacity: 0; } }
+.page-in { animation: page-in 180ms ease-out; }
 .card { transition: transform 200ms cubic-bezier(.2,.7,.2,1), border-color 200ms, box-shadow 200ms; }
 .card .logo { transition: transform 260ms cubic-bezier(.2,.7,.2,1); }
 @media (hover: hover) {

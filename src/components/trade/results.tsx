@@ -34,12 +34,12 @@ export function Results({ data, cards, teams, rules, season, check }: { check: T
 
       <Section title="What changes on the floor" note="Team totals at projected minutes, before and after. Bars to the right are gains.">
         <div className={`grid gap-4 ${cols}`}>{data.reports.map((r) => <div key={r.team} className="rounded-3xl border border-line bg-panel p-5"><div className="mb-4 flex items-center gap-3"><TeamLogo team={teams[r.team]} size={36} /><h3 className="text-lg font-extrabold">{teams[r.team].name}</h3></div><div className="space-y-4">{r.factors.map((f) => <FactorRow key={f.key} f={f} color={teamColor(teams[r.team])} />)}</div></div>)}</div>
-        {!data.pro && <Upsell>Spacing, playmaking, rebounding, balance, depth and age, with projected minutes and playoff odds for every team, are in the full report.</Upsell>}</Section>
+        {!data.pro && <Upsell>Spacing, playmaking, rebounding, balance, depth and age, with projected minutes for every team, are in the full report.</Upsell>}</Section>
 
       <Section title="Projected starters" note="The five with the most projected minutes, with at least one guard, forward and center.">
         <div className={`grid gap-4 ${data.reports.length === 2 ? "xl:grid-cols-2" : ""}`}>{data.reports.map((r) => <Lineups key={r.team} r={r} team={teams[r.team]} teams={teams} cards={cards} />)}</div></Section>
 
-      {data.reports.some((r) => r.detail) && <Section title="Rotation and odds" note={<>Projected minutes for the ten men who would play most, and 2,500 simulated finishes to the season. <ProTag /></>}>
+      {data.reports.some((r) => r.detail) && <Section title="New rotation" note={<>Projected minutes for the ten men who would play most. <ProTag /></>}>
         <div className={`grid gap-4 ${cols}`}>{data.reports.map((r) => r.detail && <Rotation key={r.team} r={r} team={teams[r.team]} cards={cards} />)}</div></Section>}
 
       <details className="rounded-2xl border border-line bg-panel p-5 text-soft"><summary className="text-lg font-bold text-ink">How the grade works</summary><div className="mt-3 max-w-3xl space-y-3">

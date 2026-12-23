@@ -1,16 +1,18 @@
 # Halfcourt
 
-NBA win probabilities from a real statistical model, plus a trade lab, player scouting, a season and playoff simulator, and six daily games. Everything runs on real NBA records.
+NBA win probabilities from a real statistical model, plus standings, player scouting and six daily games. Everything runs on real NBA records.
 
 | Section | Address | What it does |
 |---|---|---|
-| Matchups | `/` | Win probabilities, explained, with every forecast kept on record |
-| Hidden Gems | `/gems` | Finds players whose numbers have outrun their reputation |
-| Trade Lab | `/trade` | Builds trades between two to four teams, checks them against the salary cap and grades each side |
-| Simulator | `/simulator` | Season, title odds, playoff bracket, matchups across eras, lineups, injuries |
-| NBA Games | `/play` | Six daily challenges, practice, leaderboards, badges |
-| Account | `/account` | Favorites with a dashboard, saved items, membership, settings |
-| Free and Pro | `/pricing` | What each plan includes |
+| Matchups | `/` | The day's games: win probabilities, form, injuries and head-to-head, with every forecast kept on record |
+| Standings | `/standings` | Both conferences, with links to every team page |
+| Games | `/play` | Six daily challenges, practice, leaderboards, badges |
+| Gems | `/gems` | Finds players whose numbers have outrun their reputation |
+| Free & Pro | `/pricing` | What each plan includes |
+
+Those five are the tabs at the bottom of the screen (`src/components/nav.tsx`). Everything else hangs off them or the profile button: `/account` (favorites, saved items, membership, settings), `/trade` (Trade Lab), `/teams`, `/tracker` and `/model`.
+
+**The Simulator is switched off.** Its pages redirect home and its APIs answer 404, but all its code is still here and tested. To bring it back, set `SIMULATOR = true` in `src/lib/features.ts` and add a link to `/simulator`.
 
 - **Website**: Next.js, TypeScript, Tailwind CSS, Recharts
 - **Model and data jobs**: Python, logistic regression + XGBoost
@@ -97,7 +99,7 @@ To try accounts on your own computer without a project, run `node supabase/tests
 - **Limits** are rows in the `plan_limits` table: null is unlimited, 0 is not included. If you change one, change the same number in `src/lib/plans.ts`, which the pricing page and signed-out visitors use.
 - **Payments** go through one file, `src/lib/billing.ts`. Only a test provider exists: no card, no money, and it refuses to run on the live site. A real provider would be added there and would report to `/api/billing/webhook` with signed messages.
 - **To try it**: start `MOCK_SQL=1 node supabase/tests/mock-supabase.mjs`, then the site with the settings at the top of that file plus `PRO_OPEN=false` and `BILLING_TEST=true`. Make an account and use the buttons on `/account/membership`.
-- **What it cannot do**: this repository is public, so the data files in it can be read on GitHub by anyone. Make the repository private before charging for access to them. Simulations that run in a visitor's own browser can also be altered by someone who rewrites the page; the ones reserved for Pro run on the server.
+- **What it cannot do**: this repository is public, so the data files in it can be read on GitHub by anyone. Make the repository private before charging for access to them.
 
 No payment system is connected. To give someone Pro by hand, run `update profiles set plan = 'pro' where username = 'Name';` in the SQL editor.
 
@@ -127,7 +129,7 @@ Considered and not used:
 - **BALLDONTLIE**: the free tier has only teams, players and games at 5 requests a minute. Injuries start at $9.99 a month and everything else at $39.99. It is the most sensible paid upgrade if ESPN's feed ever breaks.
 - **stats.nba.com**: rich, but unofficial and widely reported to block cloud servers.
 
-## Hidden Gems, Simulator and Games
+## Hidden Gems, Simulator (switched off) and Games
 
 - **Player impact** is points per 100 possessions above average, learned from 10,215 real five-man lineups (2008-09 to 2025-26) using each player's statistics from the season before. On five held-out seasons its predictions were the right size (slope 1.01) but uncertain: correlation 0.38 for lineups with 300 or more possessions.
 - **Gem Score** is a fixed formula, written out at the top of `pipeline/gems.py` and on the page. In 11 past seasons, top-25 gems gained 0.8 minutes a game after New Year against 0.4 for others, while their Game Score held level. It finds players who are already good; it does not predict improvement.
@@ -141,6 +143,10 @@ Considered and not used:
 - **Grades.** 50% this season, 30% two seasons on, 20% contract value. `pipeline/tradecheck.py` replays 430 team changes in real mid-season trades since 2004-05: results moved 0.63 (give or take 0.26) points per point predicted, so projections are scaled by that. About 2.3 points of real change per team was not predicted at all.
 - **Aging** is the average change in impact between seasons at each age since 1996-97, among players with 500 minutes in both.
 - **Not included**: draft picks, because no free verified source for pick ownership was found.
+
+## Advanced matchup analysis
+
+Part of Pro, in `src/lib/advanced.ts`. It adds each attack's distance from the league average to the opposing defense's, compares the last 10 games with the season, and shows how the win chance would move if a key player sat out or came back. The last part uses the player ratings and the absence scale described above, and lists only players whose rating says they help their team.
 
 ## How the model works
 
