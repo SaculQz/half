@@ -59,3 +59,8 @@ test("a player is compared with his season only once he has played enough", () =
   k.players.set(a.id, { gp: 2, mpg: 30, ppg: 15 }); assert.equal(buildTracker(d, k, "").players.find((p) => p.id === a.id)!.over, null);
 });
 test("ratings do not move when the score is a play ahead of the box score", () => { const d = real(), was = build(d).home!.rating; d.header.competitions[0].competitors.find((c: any) => c.homeAway === "home").score = "110"; assert.equal(build(d).home!.rating, was); });
+test("a wrong score that is corrected a moment later never becomes a run, a lead change or a basket", () => {
+  const clean = paused(300), dirty = paused(300), was = build(clean);
+  for (const i of [40, 90, 150, 220, 298]) { const p = dirty.plays[i]; dirty.plays.splice(i + 1, 0, { ...p, id: `x${i}`, homeScore: p.homeScore + 3 }, { ...p, id: `y${i}` }); }
+  const now = build(dirty); assert.deepEqual(now.flow, was.flow); assert.deepEqual(now.runs, was.runs); assert.deepEqual(now.run, was.run); assert.equal(now.leadChanges, was.leadChanges); assert.deepEqual(now.momentum, was.momentum);
+});

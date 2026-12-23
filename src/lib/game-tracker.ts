@@ -37,16 +37,17 @@ function ordered(xs: any[]): any[] {
 const boxPoints = (t: TeamLine) => 2 * t.fg[0] + t.three[0] + t.ft[0];
 
 interface Score { t: number; home: number; away: number; period: number; clock: string }
-/** Every change of score in order. A correction that takes points off is followed, never counted as a basket. */
+/**
+ * Every change of score in order. During play the log sometimes shows a wrong score that is put right a moment later.
+ * A real score never falls, so each one is held to the lowest that follows it: the correction counts, the mistake does not.
+ */
 function scores(plays: any[]): Score[] {
-  const out: Score[] = [];
-  let h = 0, a = 0;
-  for (const p of plays) {
+  const all = plays.flatMap((p): Score[] => {
     const home = num(p?.homeScore), away = num(p?.awayScore), period = num(p?.period?.number), clock = String(p?.clock?.displayValue ?? ""), t = period === null ? null : elapsed(period, clock);
-    if (home === null || away === null || period === null || t === null || (home === h && away === a)) continue;
-    out.push({ t, home, away, period, clock }); h = home; a = away;
-  }
-  return out;
+    return home === null || away === null || period === null || t === null ? [] : [{ t, home, away, period, clock }];
+  });
+  for (let i = all.length - 2; i >= 0; i--) { all[i].home = Math.min(all[i].home, all[i + 1].home); all[i].away = Math.min(all[i].away, all[i + 1].away); }
+  return all.filter((s, i) => (i ? s.home !== all[i - 1].home || s.away !== all[i - 1].away : s.home + s.away > 0));
 }
 /** Stretches where one team scored and the other did not. */
 function unanswered(xs: Score[]): Run[] {
