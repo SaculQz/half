@@ -15,7 +15,7 @@ const one = (x: number) => x.toFixed(1), rate = (x: number) => `${x.toFixed(1)}%
 const BASIC: [string, (p: GemCard) => number, (x: number) => string][] = [["Points a game", (p) => p.ppg, one], ["Rebounds a game", (p) => p.rpg, one], ["Assists a game", (p) => p.apg, one], ["Minutes a game", (p) => p.mpg, one], ["True shooting", (p) => p.ts, rate], ["Impact", (p) => p.impact, (x) => signed(x)]];
 const fmt = (k: string, v: number | null) => (v === null ? "–" : k === "io" || k === "id" ? signed(v) : `${v.toFixed(1)}${k === "ts" || k === "usage" ? "%" : ""}`);
 
-export function Compare({ ids, players, teams, onChange }: { ids: number[]; players: GemCard[]; teams: Record<number, Team>; onChange: (ids: number[]) => void }) {
+export function Compare({ ids, players, teams, onChange, search = false }: { /** The page has its own search box, so no menu here. */ search?: boolean; ids: number[]; players: GemCard[]; teams: Record<number, Team>; onChange: (ids: number[]) => void }) {
   const { me, ready } = useMe(), saves = useSaves("comparison"), [saved, setSaved] = useState(false);
   const most = me.pro ? 3 : 2, query = `compare=${ids.join(",")}`;
   useEffect(() => setSaved(false), [query]);
@@ -31,7 +31,7 @@ export function Compare({ ids, players, teams, onChange }: { ids: number[]; play
         {ids.map((id, i) => { const p = players.find((x) => x.id === id)!; const t = teams[p.team]; return (
           <span key={id} className="inline-flex items-center gap-2 rounded-full bg-raised py-1.5 pr-2 pl-3 font-bold"><span aria-hidden className="h-3 w-3 rounded-full" style={{ background: colors[i] }} /><TeamLogo team={t} size={24} />{p.name}
             <button type="button" aria-label={`Remove ${p.name}`} onClick={() => onChange(ids.filter((x) => x !== id))} className="grid h-7 w-7 place-items-center rounded-full hover:bg-line">✕</button></span>); })}
-        {ids.length < most && <select aria-label="Add a player" value="" onChange={(e) => onChange([...ids, Number(e.target.value)])} className="max-w-52 rounded-full border border-line bg-night px-4 py-2 text-[16px]"><option value="">Add any player</option>{others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+        {!search && ids.length < most && <select aria-label="Add a player" value="" onChange={(e) => onChange([...ids, Number(e.target.value)])} className="max-w-52 rounded-full border border-line bg-night px-4 py-2 text-[16px]"><option value="">Add any player</option>{others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
         {ids.length > 1 && <button type="button" onClick={async () => setSaved(await saves.save(ids.map((i) => players.find((p) => p.id === i)!.name).join(" and "), query))} className="ml-auto rounded-full bg-raised px-5 py-2 font-bold hover:bg-line">{saved ? "Saved" : "Save"}</button>}
       </div>
       {saves.error && <p role="alert" className="mt-3 text-warn">{saves.error}</p>}

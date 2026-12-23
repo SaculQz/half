@@ -9,8 +9,11 @@ NBA win probabilities from a real statistical model, plus standings, player scou
 | Games | `/play` | Six daily challenges, practice, leaderboards, badges |
 | Gems | `/gems` | Finds players whose numbers have outrun their reputation |
 | Free & Pro | `/pricing` | What each plan includes |
+| More | `/more` | Everything else, in four groups |
 
-Those five are the tabs at the bottom of the screen (`src/components/nav.tsx`). Everything else hangs off them or the profile button: `/account` (favorites, saved items, membership, settings), `/trade` (Trade Lab), `/teams`, `/tracker` and `/model`.
+Those six are the tabs at the bottom of the screen (`src/components/nav.tsx`). The rows on More are listed in `src/components/more/rows.tsx`: `/trade`, `/compare`, `/players`, `/teams/directory`, `/history` (finished seasons from `data/history`), `/leaders`, `/play/profile`, `/account` (favorites), `/account/saved`, `/account/membership`, `/account/settings` and `/support`. Add a row only when its page works.
+
+`/support` opens a prefilled GitHub issue in `FEEDBACK_REPO` (default `SaculQz/half`, so the repository must stay public), or an email if `SUPPORT_EMAIL` is set. That address is visible to visitors.
 
 **The Simulator is switched off.** Its pages redirect home and its APIs answer 404, but all its code is still here and tested. To bring it back, set `SIMULATOR = true` in `src/lib/features.ts` and add a link to `/simulator`.
 

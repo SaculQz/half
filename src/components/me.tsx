@@ -15,7 +15,7 @@ export function MeProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try { const r = await fetch("/api/me", { cache: "no-store" }); if (r.ok) setMe(await r.json()); } catch { /* offline: carry on as a guest */ } finally { setReady(true); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); try { document.documentElement.classList.toggle("calm", localStorage.getItem("halfcourt-calm-1") === "1"); } catch { /* storage is blocked */ } }, [refresh]);
   return <Ctx.Provider value={{ me, ready, refresh }}>{children}</Ctx.Provider>;
 }
 

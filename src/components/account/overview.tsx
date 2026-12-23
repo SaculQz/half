@@ -14,7 +14,6 @@ import { plain } from "../trade/picker";
 import { Section, statusColor } from "../ui";
 import { AccountForm } from "./sign-in";
 
-const MORE = [["/trade", "Trade Lab", "Build a trade and grade each side"], ["/teams", "Team stats", "Every number for all 30 teams"], ["/tracker", "Pick history", "Every forecast, right or wrong"], ["/model", "How forecasts work", "What the model looks at, and how it tests"]] as const;
 const SAY: Record<string, string> = { google: "Google sign-in is not available right now. Use your email instead.", link: "That sign-in link did not work. It may have expired, or been opened in a different browser. Try again." };
 export function Overview({ teams, players }: { teams: Team[]; players: { id: number; name: string; team: number }[] }) {
   const { me, ready } = useMe(), { fav, toggle, error } = useFavorites();
@@ -58,7 +57,6 @@ export function Overview({ teams, players }: { teams: Team[]; players: { id: num
               {m && <div className="num p-4"><div className="flex h-24 items-end gap-2">{m.last.map((g) => <div key={g.d} className="flex flex-1 flex-col items-center justify-end" title={`${day(g.d)}: ${g.pts} points, ${g.reb} rebounds, ${g.ast} assists`}><span className="text-[14px] font-bold">{g.pts}</span><span className="w-full rounded-t-md" style={{ height: `${Math.max(3, (g.pts / top) * 58)}px`, background: g.w ? teamColor(t) : "var(--color-rule)" }} /><span className="mt-1 text-[12px] text-dim">{g.o ? by[g.o]?.abbr : ""}</span></div>)}</div><p className="mt-2 text-[15px] text-soft">Points in his last five. {Math.abs(m.recent - m.earlier) < 0.5 ? "Scoring at his usual level lately." : `Averaging ${m.recent.toFixed(1)} over his last ten, ${m.recent > m.earlier ? "up" : "down"} from ${m.earlier.toFixed(1)}.`}</p></div>}</article>); })}</div>}
         {data && !data.pro && fav.players.length > 0 && <p className="mt-4 text-soft">Recent games and form for your players are part of <Link href="/pricing" className="link">Pro</Link>.</p>}
       </Section>
-      <Section title="More to explore"><ul className="grid gap-3 sm:grid-cols-2">{MORE.map(([href, name, line]) => <li key={href}><Link href={href} className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-panel p-4 hover:bg-raised"><span><span className="block text-lg font-extrabold">{name}</span><span className="text-[15px] text-soft">{line}</span></span><span aria-hidden className="text-2xl text-dim">›</span></Link></li>)}</ul></Section>
       {data?.pro && <p className="text-[14px] text-dim">Your dashboard is a <ProTag /> feature.{me.proOpen && " It is open to everyone for now."}</p>}
     </div>
   );

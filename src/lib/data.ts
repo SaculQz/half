@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { GamesDoc, MatchupDoc, MetaDoc, ModelDoc, TeamDoc, TeamsDoc, Team, TrackerDoc } from "./types";
 import type { GemsDoc, PlayerDoc } from "./gems";
+import type { PastPlayer } from "./history";
 import type { TradeDoc } from "./trade/types";
 import type { PoolDoc, SimDoc, TeamYear } from "./sim/types";
 
@@ -63,6 +64,14 @@ export const getSim = async () => (await read("sim")) as SimDoc | null;
 export const getPool = async () => (await read("pool")) as PoolDoc | null;
 export const getTrade = async () => (await read("trade")) as TradeDoc | null;
 export const getTeamYear = async () => (await read("teamyear")) as { teams: TeamYear[] } | null;
+
+/** Finished seasons, 1996-97 on. These never change, so they ship with the site instead of living in the database. */
+const past = cache(async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(process.cwd(), "data", "history", `${name}.json`), "utf8")));
+export const getPastTeams = async () => ((await past("teams")) as TeamYear[]).filter((t) => t.fin !== null);
+export async function getPastPlayers(year: number): Promise<PastPlayer[]> {
+  const { cols, rows } = (await past(`players-${year}`)) as { cols: string[]; rows: unknown[][] };
+  return rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]])) as unknown as PastPlayer);
+}
 
 export type TeamMap = Record<number, Team>;
 export async function getTeamMap(): Promise<TeamMap> {

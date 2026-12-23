@@ -5,8 +5,9 @@ import type { Team } from "@/lib/types";
 import type { TeamYear } from "@/lib/sim/types";
 import { deepColor } from "@/lib/color";
 import { seasonLabel } from "@/lib/format";
+import { FIN, lookOf } from "@/lib/history";
 import { TOOLS } from "./tools";
-import { TeamLogo, type LogoTeam } from "../team-logo";
+import { TeamLogo } from "../team-logo";
 import { ProTag, useMe } from "../me";
 import { Segmented } from "../ui";
 
@@ -40,9 +41,7 @@ export const Progress = ({ value }: { value: number | null }) => (
   <div aria-hidden className={`h-1.5 overflow-hidden rounded-full bg-raised transition-opacity ${value === null ? "opacity-0" : ""}`}><div className="h-full rounded-full bg-gradient-to-r from-[#7dfbe0] via-blue to-violet" style={{ width: `${(value ?? 0) * 100}%` }} /></div>
 );
 
-/** A team from any season, with the name and colours it used at the time. */
-export const lookOf = (y: TeamYear, now: Team): LogoTeam & { name: string } => (y.color ? { abbr: y.abbr!, logo: "", color: y.color, altColor: "#c0c5e4", name: y.name } : { abbr: now.abbr, logo: now.logo, color: now.color, altColor: now.altColor, name: y.name });
-export const FIN = { champion: "Champions", finals: "Lost in the Finals", playoffs: "Made the playoffs", missed: "Missed the playoffs" } as const;
+export { FIN, lookOf };
 
 export function TeamPicker({ all, teams, value, onChange, label }: { all: TeamYear[]; teams: Record<number, Team>; value: TeamYear; onChange: (t: TeamYear) => void; label: string }) {
   const { me } = useMe();

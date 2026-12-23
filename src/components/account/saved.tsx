@@ -7,7 +7,7 @@ import { useSaves, type SaveKind } from "../use-saves";
 
 const KINDS: { kind: SaveKind; title: string; path: string; empty: string; go: string }[] = [
   { kind: "trade", title: "Trades", path: "/trade", empty: "No saved trades yet.", go: "Open the Trade Lab" },
-  { kind: "comparison", title: "Player comparisons", path: "/gems", empty: "No saved comparisons yet.", go: "Compare players" },
+  { kind: "comparison", title: "Player comparisons", path: "/compare", empty: "No saved comparisons yet.", go: "Compare players" },
 ];
 function List({ kind, title, path, empty, go }: (typeof KINDS)[number]) {
   const { items, remove, error, onDevice } = useSaves(kind), { me } = useMe(), n = me.limits[`saved_${kind}`];
